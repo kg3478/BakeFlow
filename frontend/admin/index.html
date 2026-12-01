@@ -592,6 +592,9 @@
             <div class="form-group">
               <label class="form-label">Initial Password *</label>
               <input type="password" id="ob-password" placeholder="Minimum 8 characters">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-top:6px;cursor:pointer;">
+                <input type="checkbox" onchange="document.getElementById('ob-password').type = this.checked ? 'text' : 'password'"> Show password
+              </label>
             </div>
             <div class="form-group">
               <label class="form-label">Tier / Subscription Plan</label>
@@ -877,6 +880,7 @@
             <td><span class="badge badge-info">${r.plan}</span></td>
             <td>
               <button class="btn btn-xs" onclick="approveTenant('${r.id}')">Approve</button>
+              <button class="btn btn-xs btn-secondary" style="color:var(--danger);" onclick="deleteTenant('${r.id}', '${r.name.replace(/'/g, "\\'")}')">Reject & Delete</button>
             </td>
           </tr>
         `).join('');
@@ -909,6 +913,8 @@
             <td>
               <div class="actions-cell">
                 ${actionBtn}
+                <button class="btn btn-secondary btn-xs" onclick="resetPassword('${t.id}', '${t.name.replace(/'/g, "\\'")}')">Reset Password</button>
+                <button class="btn btn-secondary btn-xs" style="color:var(--danger);" onclick="deleteTenant('${t.id}', '${t.name.replace(/'/g, "\\'")}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -943,6 +949,65 @@
         });
         if (res.ok) {
           loadData();
+        }
+      } catch (err) {
+        alert('Action failed: ' + err.message);
+      }
+    }
+
+    async function resetPassword(id, name) {
+      // Saved passwords are hashed and cannot be viewed — only replaced
+      const pw = prompt(`Set a NEW password for the owner of "${name}" (minimum 8 characters). The old password cannot be viewed; this replaces it:`);
+      if (pw === null) return;
+      if (pw.length < 8) {
+        alert('Password must be at least 8 characters. Nothing was changed.');
+        return;
+      }
+      const pw2 = prompt('Type the new password once more to confirm:');
+      if (pw2 === null) return;
+      if (pw !== pw2) {
+        alert('The two entries did not match. Nothing was changed.');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/admin/tenants/${id}/reset-password`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ password: pw })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert(data.message || 'Password updated.');
+        } else {
+          alert('Reset failed: ' + (data.error || 'Unknown error'));
+        }
+      } catch (err) {
+        alert('Action failed: ' + err.message);
+      }
+    }
+
+    async function deleteTenant(id, name) {
+      // Permanent action: require the exact bakery name to be typed back
+      const typed = prompt(`PERMANENTLY delete "${name}" and ALL of its data (users, products, orders, invoices, customers)? This cannot be undone.\n\nType the bakery name exactly to confirm:`);
+      if (typed === null) return;
+      if (typed.trim() !== name) {
+        alert('Name did not match. Nothing was deleted.');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/admin/tenants/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert(data.message || 'Bakery deleted.');
+          loadData();
+        } else {
+          alert('Delete failed: ' + (data.error || 'Unknown error'));
         }
       } catch (err) {
         alert('Action failed: ' + err.message);

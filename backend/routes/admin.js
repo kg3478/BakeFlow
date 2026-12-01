@@ -64,15 +64,24 @@ router.post('/tenants', async (req, res) => {
       hashedPassword = await bcrypt.hash(password, 12);
     }
 
-    // Check if tenant with this googleId or email already exists
-    const existingTenant = await db.prisma.tenant.findFirst({
-      where: {
-        OR: [
-          { googleId },
-          { email }
-        ]
-      }
+    // Check for an existing tenant by Google ID and by email SEPARATELY.
+    // A single OR lookup can return the email match while the Google ID
+    // belongs to a different tenant; stamping that Google ID onto the
+    // email-matched tenant then crashes with a unique-constraint error.
+    const tenantByGoogleId = await db.prisma.tenant.findUnique({
+      where: { googleId }
     });
+    const tenantByEmail = await db.prisma.tenant.findFirst({
+      where: { email }
+    });
+
+    if (tenantByGoogleId && tenantByEmail && tenantByGoogleId.id !== tenantByEmail.id) {
+      return res.status(409).json({
+        error: `This Google ID already belongs to the bakery "${tenantByGoogleId.name}", but this email belongs to "${tenantByEmail.name}". One Google account can own only one bakery — use a different Google ID for the new bakery, or delete the conflicting bakery first.`
+      });
+    }
+
+    const existingTenant = tenantByGoogleId || tenantByEmail;
 
     if (existingTenant) {
       // Update existing tenant to active status, new plan, name, and phone
@@ -129,7 +138,7 @@ router.post('/tenants', async (req, res) => {
     // Create brand new Tenant if none existed
     if (targetPlan === 'free') {
       const freeCount = await db.prisma.tenant.count({
-        where: { plan: 'free' }
+        where: { plan: 'free', status: 'active' }
       });
       if (freeCount >= 5) {
         return res.status(400).json({ error: 'Limit reached: A maximum of 5 bakeries can run on the Free Beta plan concurrently.' });
@@ -187,7 +196,11 @@ router.post('/tenants', async (req, res) => {
 
     res.json(tenant);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Admin] Tenant onboarding failed:', err);
+    if (err.code === 'P2002') {
+      return res.status(409).json({ error: 'A bakery with this Google ID already exists. One Google account can own only one bakery.' });
+    }
+    res.status(500).json({ error: 'Onboarding failed on the server. Please try again.' });
   }
 });
 
@@ -201,7 +214,11 @@ router.put('/tenants/:id/suspend', async (req, res) => {
     });
     res.json(tenant);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    if (err.code === 'P2025') {
+      return res.status(404).json({ error: 'Bakery not found.' });
+    }
+    console.error('[Admin] Suspend failed:', err);
+    res.status(500).json({ error: 'Could not suspend this bakery. Please try again.' });
   }
 });
 
@@ -215,7 +232,80 @@ router.put('/tenants/:id/reactivate', async (req, res) => {
     });
     res.json(tenant);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    if (err.code === 'P2025') {
+      return res.status(404).json({ error: 'Bakery not found.' });
+    }
+    console.error('[Admin] Reactivate failed:', err);
+    res.status(500).json({ error: 'Could not reactivate this bakery. Please try again.' });
+  }
+});
+
+// PUT /api/admin/tenants/:id/reset-password
+// Set a NEW password for a bakery's owner account. Passwords are stored
+// bcrypt-hashed, so a saved password can never be viewed back — resetting
+// is the only possible operation, by design.
+router.put('/tenants/:id/reset-password', async (req, res) => {
+  const { password } = req.body;
+  if (!password || password.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+  }
+
+  try {
+    const tenant = await db.prisma.tenant.findUnique({
+      where: { id: req.params.id }
+    });
+    if (!tenant) return res.status(404).json({ error: 'Bakery not found.' });
+
+    const owner = await db.prisma.user.findFirst({
+      where: { tenantId: tenant.id, role: 'owner' }
+    });
+    if (!owner) {
+      return res.status(400).json({ error: 'This bakery has no owner account yet — approve its onboarding request first.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    await db.prisma.user.update({
+      where: { id: owner.id },
+      data: { password: hashedPassword }
+    });
+
+    res.json({ success: true, message: `Password updated for the owner of "${tenant.name}".` });
+  } catch (err) {
+    console.error('[Admin] Reset password failed:', err);
+    res.status(500).json({ error: 'Could not reset the password. Please try again.' });
+  }
+});
+
+// DELETE /api/admin/tenants/:id
+// Permanently delete a bakery and ALL of its data. The schema has no
+// cascade deletes, so children are removed first inside one transaction:
+// if anything fails, nothing is deleted.
+router.delete('/tenants/:id', async (req, res) => {
+  try {
+    const tenant = await db.prisma.tenant.findUnique({
+      where: { id: req.params.id }
+    });
+    if (!tenant) return res.status(404).json({ error: 'Bakery not found.' });
+
+    await db.prisma.$transaction([
+      db.prisma.userSession.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.auditLog.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.apiKey.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.salesInvoice.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.order.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.product.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.ingredient.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.packaging.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.customer.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.setting.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.user.deleteMany({ where: { tenantId: tenant.id } }),
+      db.prisma.tenant.delete({ where: { id: tenant.id } })
+    ]);
+
+    res.json({ success: true, message: `Bakery "${tenant.name}" and all of its data were permanently deleted.` });
+  } catch (err) {
+    console.error('[Admin] Delete tenant failed:', err);
+    res.status(500).json({ error: 'Could not delete this bakery. Please try again.' });
   }
 });
 
@@ -248,6 +338,17 @@ router.put('/tenants/:id/approve', async (req, res) => {
     });
     if (!tenant) return res.status(404).json({ error: 'Tenant onboarding request not found' });
 
+    // Approving twice must be harmless: if this tenant is already active
+    // with an owner account, there is nothing left to do.
+    if (tenant.status === 'active') {
+      const ownerExists = await db.prisma.user.findFirst({
+        where: { tenantId: tenant.id, role: 'owner' }
+      });
+      if (ownerExists) {
+        return res.json({ success: true, message: 'This request was already approved.' });
+      }
+    }
+
     // Enforce max 5 free tier bakeries
     if (tenant.plan === 'free') {
       const freeCount = await db.prisma.tenant.count({
@@ -265,7 +366,11 @@ router.put('/tenants/:id/approve', async (req, res) => {
     });
 
     // Create the Owner account (copies phone and password from the request record)
-    await db.prisma.user.create({
+    // Skip if an owner already exists, so a repeated approve cannot duplicate it
+    const existingOwner = await db.prisma.user.findFirst({
+      where: { tenantId: tenant.id, role: 'owner' }
+    });
+    if (!existingOwner) await db.prisma.user.create({
       data: {
         tenantId: tenant.id,
         name: tenant.name + ' Owner',
@@ -310,7 +415,11 @@ router.put('/tenants/:id/approve', async (req, res) => {
 
     res.json({ success: true, message: 'Onboarding request approved!' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Admin] Approve failed:', err);
+    if (err.code === 'P2002') {
+      return res.status(409).json({ error: 'This bakery already has an owner account or default settings — it looks already approved.' });
+    }
+    res.status(500).json({ error: 'Approval failed on the server. Please try again.' });
   }
 });
 
