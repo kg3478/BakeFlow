@@ -36,8 +36,7 @@ var DEFAULT_LABOUR = {
   ],
   workingDays: 26,
   workingHours: 8,
-  productiveTimePct: 75,
-  dailyEffortPoints: 10
+  productiveTimePct: 75
 };
 var DEFAULT_OVERHEAD = {
   roles: [
@@ -97,8 +96,7 @@ async function initApp() {
         ],
         workingDays: labourSettings.daysPerMonth || 26,
         workingHours: labourSettings.hoursPerDay || 8,
-        productiveTimePct: 75,
-        dailyEffortPoints: 10
+        productiveTimePct: 75
       };
     }
     if (!overheadSettings.roles) {
@@ -120,7 +118,6 @@ async function initApp() {
     document.getElementById('labour-days-per-month').value = labourSettings.workingDays || 26;
     document.getElementById('labour-hours-per-day').value  = labourSettings.workingHours || 8;
     document.getElementById('labour-productive-pct').value = labourSettings.productiveTimePct || 75;
-    document.getElementById('labour-effort-points').value  = labourSettings.dailyEffortPoints || 10;
 
     // Populate Overheads Settings UI inputs (rendered via separate helper)
     renderLabourRoles();
@@ -186,7 +183,6 @@ async function saveLabourSettingsFromUI() {
   labourSettings.workingDays = parseFloat(document.getElementById('labour-days-per-month').value) || 26;
   labourSettings.workingHours = parseFloat(document.getElementById('labour-hours-per-day').value) || 8;
   labourSettings.productiveTimePct = parseFloat(document.getElementById('labour-productive-pct').value) || 75;
-  labourSettings.dailyEffortPoints = parseFloat(document.getElementById('labour-effort-points').value) || 10;
   
   try {
     await API.saveSettings('labour', labourSettings);
@@ -368,21 +364,40 @@ function deleteOverheadRole(idx) {
   deriveSettingsRates();
 }
 
-// Cost of one effort point for the calculator's Simple labour method:
-// the day's total direct-labour cost divided by the day's effort points.
-// Mirrors the derived effort rate shown on the Labour Settings page.
-// (This function was missing entirely — choosing the Simple method made
-// recalculate() throw and left stale totals on screen and in saved orders.)
-function getLabourCostPerEffortPoint() {
+// Blended hourly labour rate for the calculator's Simple method: the whole
+// team's monthly direct-labour cost spread over its effective (productive)
+// hours — the same derived rate the Advanced method uses, so both modes price
+// the same hour and differ only in how the time is counted. Mirrors the
+// blended rate shown on the Labour Settings page.
+function getBlendedLabourRate() {
   if (!labourSettings || !Array.isArray(labourSettings.roles)) return 0;
   const workingDays = labourSettings.workingDays || 26;
-  const dailyEffortPoints = labourSettings.dailyEffortPoints || 10;
+  const workingHours = labourSettings.workingHours || 8;
+  const productiveTimePct = labourSettings.productiveTimePct || 75;
   let totalMonthlyLabourCost = 0;
+  let totalProductionStaff = 0;
   labourSettings.roles.forEach(r => {
     totalMonthlyLabourCost += (r.staffCount || 0) * (r.monthlySalary || 0);
+    totalProductionStaff += (r.staffCount || 0);
   });
-  if (workingDays <= 0 || dailyEffortPoints <= 0) return 0;
-  return (totalMonthlyLabourCost / workingDays) / dailyEffortPoints;
+  const effectiveHours = totalProductionStaff * workingDays * workingHours * (productiveTimePct / 100);
+  if (effectiveHours <= 0) return 0;
+  return totalMonthlyLabourCost / effectiveHours;
+}
+
+// Hands-on minutes per batch for the legacy effort levels the minute presets
+// replace (0.5 pts = 20 min cookies, 1 = 40 standard, 2 = 80 decorated,
+// 4 = 160 theme, 8 = 320 wedding). Used to convert saved orders created
+// before the minutes system when they are loaded into the calculator.
+function effortLevelToMinutes(level) {
+  const map = { '0.5': 20, '1': 40, '2': 80, '4': 160, '8': 320 };
+  return map[String(level)] || 40;
+}
+
+function setLabourMinutes(m) {
+  const el = document.getElementById('labour-minutes');
+  if (el) el.value = m;
+  recalculate();
 }
 
 function deriveSettingsRates() {
@@ -391,7 +406,6 @@ function deriveSettingsRates() {
   const workingDays = parseFloat(document.getElementById('labour-days-per-month')?.value) || labourSettings.workingDays || 26;
   const workingHours = parseFloat(document.getElementById('labour-hours-per-day')?.value) || labourSettings.workingHours || 8;
   const productiveTimePct = parseFloat(document.getElementById('labour-productive-pct')?.value) || labourSettings.productiveTimePct || 75;
-  const dailyEffortPoints = parseFloat(document.getElementById('labour-effort-points')?.value) || labourSettings.dailyEffortPoints || 10;
   
   let totalMonthlyLabourCost = 0;
   let totalProductionStaff = 0;
@@ -407,8 +421,6 @@ function deriveSettingsRates() {
   const effectiveHours = scheduledHours * (productiveTimePct / 100);
   const derivedLabourRate = effectiveHours > 0 ? (totalMonthlyLabourCost / effectiveHours) : 0;
   
-  const dailyDirectLabourPool = workingDays > 0 ? (totalMonthlyLabourCost / workingDays) : 0;
-  const derivedEffortRate = dailyEffortPoints > 0 ? (dailyDirectLabourPool / dailyEffortPoints) : 0;
   
   const totalMonthlyCostEl = document.getElementById('labour-total-monthly-cost');
   if (totalMonthlyCostEl) totalMonthlyCostEl.textContent = '₹' + Math.round(totalMonthlyLabourCost).toLocaleString('en-IN');
@@ -418,9 +430,6 @@ function deriveSettingsRates() {
   
   const dLabour = document.getElementById('derived-labour-rate-display');
   if (dLabour) dLabour.textContent = Math.round(derivedLabourRate);
-  
-  const dEffort = document.getElementById('derived-effort-rate-display');
-  if (dEffort) dEffort.textContent = Math.round(derivedEffortRate);
   
   const calcLabourRate = document.getElementById('labour-rate');
   if (calcLabourRate) calcLabourRate.value = derivedLabourRate.toFixed(2);
@@ -1864,19 +1873,20 @@ function recalculate(){
   document.getElementById('pack-total').textContent=packTotal.toFixed(2);
   document.getElementById('r-pack').textContent=packTotal.toFixed(2);
 
-  // Labour — Direct COGS (Simple effort points vs Advanced active time-minutes)
+  // Labour — Direct COGS (Simple hands-on minutes vs Advanced active time-minutes)
   var method = document.getElementById('labour-method')?.value || 'advanced';
   var batchSize = parseFloat(document.getElementById('calc-batch').value) || 1;
   var labourTotal = 0;
   var activeMins = 0;
   
   if (method === 'simple') {
-    var effortPoints = parseFloat(document.getElementById('labour-effort-level')?.value) || 1.0;
-    var costPerPoint = getLabourCostPerEffortPoint();
-    labourTotal = effortPoints * costPerPoint * batchSize;
+    var labourMinutes = parseFloat(document.getElementById('labour-minutes')?.value) || 40;
+    var labourPeople = parseFloat(document.getElementById('labour-people')?.value) || 1;
+    activeMins = labourMinutes * labourPeople;
+    var blendedRate = parseFloat(document.getElementById('labour-rate')?.value) || getBlendedLabourRate();
+    labourTotal = (activeMins / 60) * blendedRate;
     
-    var totalPoints = effortPoints * batchSize;
-    document.getElementById('labour-hours').textContent = totalPoints.toFixed(1) + ' pts';
+    document.getElementById('labour-hours').textContent = (activeMins / 60).toFixed(1) + ' hrs';
     document.getElementById('labour-total').textContent = labourTotal.toFixed(2);
     document.getElementById('r-labour').textContent = labourTotal.toFixed(2);
   } else {
@@ -2098,7 +2108,8 @@ function resetCalc(){
   var ohToggle=document.getElementById('overhead-include-toggle');if(ohToggle)ohToggle.checked=true;
   
   if (document.getElementById('labour-method')) document.getElementById('labour-method').value = 'advanced';
-  if (document.getElementById('labour-effort-level')) document.getElementById('labour-effort-level').value = '1.0';
+  if (document.getElementById('labour-minutes')) document.getElementById('labour-minutes').value = 40;
+  if (document.getElementById('labour-people')) document.getElementById('labour-people').value = 1;
   if (document.getElementById('labour-prep')) document.getElementById('labour-prep').value = 30;
   if (document.getElementById('labour-batch-staff')) document.getElementById('labour-batch-staff').value = 1;
   if (document.getElementById('labour-unit-active')) document.getElementById('labour-unit-active').value = 15;
@@ -2137,7 +2148,8 @@ async function saveOrder(){
   packagingMaster.forEach(m=>{snapshot[m.name]={rate:m.rate};});
 
   var method = document.getElementById('labour-method')?.value || 'advanced';
-  var effortLevel = parseFloat(document.getElementById('labour-effort-level')?.value) || 1.0;
+  var labourMinutes = parseFloat(document.getElementById('labour-minutes')?.value) || 40;
+  var labourPeople = parseFloat(document.getElementById('labour-people')?.value) || 1;
   var prep = +(document.getElementById('labour-prep')?.value)||0;
   var batchStaff = +(document.getElementById('labour-batch-staff')?.value)||1;
   var unitActive = +(document.getElementById('labour-unit-active')?.value)||0;
@@ -2155,7 +2167,8 @@ async function saveOrder(){
     packaging:JSON.parse(JSON.stringify(packaging)),
     labour:{
       method,
-      effortLevel,
+      minutes: labourMinutes,
+      people: labourPeople,
       prep,
       batchStaff,
       unitActive,
@@ -2213,7 +2226,8 @@ function loadOrderForEdit(orderId){
     const l = order.labour;
     if (l.method) {
       document.getElementById('labour-method').value = l.method;
-      document.getElementById('labour-effort-level').value = l.effortLevel || 1.0;
+      document.getElementById('labour-minutes').value = l.minutes || effortLevelToMinutes(l.effortLevel);
+      document.getElementById('labour-people').value = l.people || 1;
       document.getElementById('labour-prep').value = l.prep || 0;
       document.getElementById('labour-batch-staff').value = l.batchStaff || 1;
       document.getElementById('labour-unit-active').value = l.unitActive || 0;

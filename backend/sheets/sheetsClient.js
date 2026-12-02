@@ -91,8 +91,7 @@ const DEFAULT_LABOUR = {
   ],
   workingDays: 26,
   workingHours: 8,
-  productiveTimePct: 75,
-  dailyEffortPoints: 10
+  productiveTimePct: 75
 };
 
 const DEFAULT_OVERHEAD = {

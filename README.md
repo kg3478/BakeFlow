@@ -14,7 +14,7 @@ Live at **[bakeflow.in](https://bakeflow.in)** — Render · PostgreSQL on Neon 
 |---|---|
 | **Inventory** | Ingredients + packaging — stock tracking, rate history, low-stock alerts, atomic increment/decrement |
 | **Products & Costing** | Product catalog with auto-calculated cost, selling price, and profit margin |
-| **Cost Calculator** | Batch recipe costing with per-ingredient wastage, two labour methods (Simple effort-points and Advanced time-based), overhead allocation from monthly operating costs, per-piece pricing for batch products, and honest pricing outputs — target markup, true margin and food-cost % side by side |
+| **Cost Calculator** | Batch recipe costing with per-ingredient wastage, two labour methods (Simple hands-on-minutes and Advanced time-based), overhead allocation from monthly operating costs, per-piece pricing for batch products, and honest pricing outputs — target markup, true margin and food-cost % side by side |
 | **Sales & GST Invoices** | Create GST-ready invoices, apply discounts, send to customer via WhatsApp (Twilio) |
 | **AI Invoice Scanner** | Photograph a supplier invoice → Gemini Vision extracts all line items automatically. Pack-size aware: a 100 g and a 500 g pack of the same product merge into one ingredient (packs × pack size added to stock) at a weighted-average rate, so inventory value always equals cash spent |
 | **CRM** | Full customer history — order count, total spend, last order date — self-healing stats |

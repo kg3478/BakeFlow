@@ -393,7 +393,7 @@
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">Labour Costing Method</label>
               <select id="labour-method" onchange="toggleLabourMethod(); recalculate();">
-                <option value="simple">Simple — Effort Based</option>
+                <option value="simple">Simple — Hands-on Time</option>
                 <option value="advanced" selected>Advanced — Time Based</option>
               </select>
             </div>
@@ -407,18 +407,25 @@
           
           <!-- Simple Mode Container -->
           <div id="labour-simple-section" class="hidden" style="margin-bottom:12px;">
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">Relative Production Effort Level</label>
-              <select id="labour-effort-level" onchange="recalculate();">
-                <option value="0.5">VERY LOW (0.5 pts — e.g. Cookies, basic Brownies)</option>
-                <option value="1.0" selected>STANDARD (1.0 pt — e.g. Basic Cakes, Pastries)</option>
-                <option value="2.0">MODERATE (2.0 pts — e.g. Decorated Cakes, Layered Desserts)</option>
-                <option value="4.0">HIGH (4.0 pts — e.g. Theme Cakes)</option>
-                <option value="8.0">VERY HIGH (8.0 pts — e.g. Wedding Cakes, Sculpted Cakes)</option>
-              </select>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <div class="form-group" style="margin-bottom:0;flex:1;min-width:160px;">
+                <label class="form-label">Hands-on Time per Batch (minutes)</label>
+                <input type="number" id="labour-minutes" value="40" min="1" oninput="recalculate();">
+              </div>
+              <div class="form-group" style="margin-bottom:0;width:120px;">
+                <label class="form-label">People Working</label>
+                <input type="number" id="labour-people" value="1" min="1" max="20" oninput="recalculate();">
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="btn btn-sm" onclick="setLabourMinutes(20)">Cookies · 20 min</button>
+              <button type="button" class="btn btn-sm" onclick="setLabourMinutes(40)">Basic Cake · 40 min</button>
+              <button type="button" class="btn btn-sm" onclick="setLabourMinutes(80)">Decorated · 80 min</button>
+              <button type="button" class="btn btn-sm" onclick="setLabourMinutes(160)">Theme Cake · 160 min</button>
+              <button type="button" class="btn btn-sm" onclick="setLabourMinutes(320)">Wedding · 320 min</button>
             </div>
             <div style="background:rgba(58,90,64,0.06);border:1px solid rgba(58,90,64,0.15);border-radius:6px;padding:8px 12px;font-size:11.5px;color:var(--bo-muted);margin-top:10px;">
-              💡 <strong>Simple allocation</strong>: Labour cost is calculated by allocating the daily direct labour pool across your daily effort capacity. No time tracking needed.
+              💡 <strong>Simple costing</strong>: Labour cost = hands-on minutes × your team's blended hourly rate (from Labour Settings) × people working. Count only the time hands are actually working — not oven or resting time. No per-person tracking needed.
             </div>
           </div>
           
@@ -821,14 +828,7 @@
           <label class="form-label">Productive Time Percentage (%)</label>
           <input type="number" id="labour-productive-pct" value="75" min="10" max="100" oninput="deriveSettingsRates()" title="Percentage of scheduled time spent strictly on baking/making vs. cleaning, breaks, or waiting.">
         </div>
-        <div class="form-group">
-          <label class="form-label">Average Daily Effort Points Completed</label>
-          <input type="number" id="labour-effort-points" value="10" min="1" oninput="deriveSettingsRates()" title="For Simple Costing: typical total effort points completed by the whole team per day.">
-          <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;line-height:1.3;">
-            Typical total complexity/effort points (e.g. 1 pt = 1 standard cake batch) completed by the entire team per day. Used in Simple Mode to allocate daily labor budgets.
-          </div>
-        </div>
-        
+
         <div class="highlight-box" style="padding:14px; margin-top: 15px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px;">
             <span style="color:var(--bo-muted);">Total Monthly Cost:</span>
@@ -838,13 +838,10 @@
             <span style="color:var(--bo-muted);">Total Production Staff:</span>
             <strong id="labour-total-staff">0</strong>
           </div>
-          <div style="border-top:1px dashed var(--bo-border);padding-top:10px;margin-bottom:8px;">
-            <div style="font-size:11px;color:var(--bo-muted);margin-bottom:2px;">Derived Hourly rate (Advanced time mode)</div>
-            <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:var(--bo-gold-dark);">₹<span id="derived-labour-rate-display">0</span>/hr</div>
-          </div>
           <div style="border-top:1px dashed var(--bo-border);padding-top:10px;">
-            <div style="font-size:11px;color:var(--bo-muted);margin-bottom:2px;">Labour Cost Per Effort Point (Simple mode)</div>
-            <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:var(--bo-gold-dark);">₹<span id="derived-effort-rate-display">0</span>/pt</div>
+            <div style="font-size:11px;color:var(--bo-muted);margin-bottom:2px;">Blended Hourly Rate (both Simple &amp; Advanced modes)</div>
+            <div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:var(--bo-gold-dark);">₹<span id="derived-labour-rate-display">0</span>/hr</div>
+            <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;line-height:1.3;">Your team's monthly labour cost spread over its productive hours. Simple mode multiplies this rate by the hands-on minutes a batch takes; Advanced mode applies it to each person's tracked time.</div>
           </div>
         </div>
         
@@ -1457,21 +1454,21 @@
         <i class="ti ti-adjustments" style="font-size:22px;"></i> Simple vs. Advanced Labor Costing
       </div>
       <p style="font-size:13.5px;color:var(--bo-muted);line-height:1.5;margin-bottom:12px;">
-        Labour costing can be calculated using either the <strong>Simple (Effort-Based)</strong> or the <strong>Advanced (Active Time-Based)</strong> method. You can switch between them using the dropdown inside the Cost Calculator.
+        Labour costing can be calculated using either the <strong>Simple (Hands-on Minutes)</strong> or the <strong>Advanced (Active Time-Based)</strong> method. You can switch between them using the dropdown inside the Cost Calculator.
       </p>
       
       <table style="width:100%;font-size:12.5px;border-collapse:collapse;margin:12px 0;">
         <thead>
           <tr style="border-bottom:2px solid var(--bo-border);text-align:left;background:var(--bo-cream);">
             <th style="padding:8px;">Feature</th>
-            <th style="padding:8px;color:var(--bo-gold-dark);">Simple (Effort Points) Method</th>
+            <th style="padding:8px;color:var(--bo-gold-dark);">Simple (Hands-on Minutes) Method</th>
             <th style="padding:8px;color:var(--bo-gold-dark);">Advanced (Active Time) Method</th>
           </tr>
         </thead>
         <tbody>
           <tr style="border-bottom:1px solid var(--bo-border);">
             <td style="padding:8px;font-weight:600;">Core Metric</td>
-            <td style="padding:8px;">Complexity multipliers (1.0, 1.5, 2.0, 3.0 pts)</td>
+            <td style="padding:8px;">Hands-on minutes per batch + people working</td>
             <td style="padding:8px;">Active minutes + direct staff count</td>
           </tr>
           <tr style="border-bottom:1px solid var(--bo-border);">
@@ -1481,12 +1478,12 @@
           </tr>
           <tr style="border-bottom:1px solid var(--bo-border);">
             <td style="padding:8px;font-weight:600;">Math Formula</td>
-            <td style="padding:8px;font-family:monospace;font-size:12px;color:var(--bo-gold-dark);">Effort Points &times; Cost Per Point &times; Batch Size</td>
+            <td style="padding:8px;font-family:monospace;font-size:12px;color:var(--bo-gold-dark);">(Minutes &divide; 60) &times; Blended Hourly Rate &times; People</td>
             <td style="padding:8px;font-family:monospace;font-size:12px;color:var(--bo-gold-dark);">(Active Minutes / 60) &times; Derived Hourly Rate</td>
           </tr>
           <tr style="border-bottom:1px solid var(--bo-border);">
             <td style="padding:8px;font-weight:600;">Why Use It?</td>
-            <td style="padding:8px;">Saves time by grouping recipes into difficulty levels.</td>
+            <td style="padding:8px;">Saves time: tap a preset (Cookies 20 min, Wedding Cake 320 min) or type the minutes — no per-person tracking.</td>
             <td style="padding:8px;">Captures precise human hours for labor-intensive details.</td>
           </tr>
         </tbody>
@@ -1506,7 +1503,7 @@
           <p style="font-size:12.5px;color:var(--bo-muted);margin-top:4px;line-height:1.45;">
             1. Open <strong>Cost Calculator</strong>. Add raw materials (chocolate, flour, butter) and packaging box.<br>
             2. Choose <strong>Simple Method</strong> in the labor section.<br>
-            3. Rate the difficulty (e.g. standard batch = `1.0 Effort Point`). Labor cost is auto-calculated using the team's capacity.<br>
+            3. Enter the hands-on time for one batch (or tap a preset — a standard cake batch is about 40 minutes). Labor cost is auto-calculated at your team's blended hourly rate.<br>
             4. Adjust margin slider to 60%, save to Catalog as a standard product.
           </p>
         </div>
