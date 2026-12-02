@@ -51,6 +51,14 @@ Everything in Tier 2, plus:
 - **Expiry states** on the Ready Stock board — fresh / expiring soon / expired; expired units unsellable; one-tap **Write Off** records wastage with its cost value.
 - **Opt-in per product** (made-to-order items carry no stock); **overselling warns, never blocks**; **ingredients deplete at production, finished goods at sale**; every invoice line traceable to its batch and production date; a saved costing can be **"Marked as Produced"** to create the batch with its real cost.
 
+**Retail items — non-food merchandise (owner, 3 Dec 2026)**
+- A live bakery also stocks bought-and-resold items that are neither ingredients nor baked goods — **candles, party caps, poppers, toppers** and the like. They live in the same stock engine as a simple register: name, quantity in pieces, buy rate, sell price, low-stock threshold. No recipe, no production, no batches, no expiry.
+- Sold as **add-on lines on any invoice** ("1 cake + 6 candles + 1 popper") or as standalone counter sales; stock depletes at sale, exactly like finished goods.
+
+**Returns — a live-bakery flow (owner, 3 Dec 2026)**
+- Counter sales come back; custom orders effectively do not — a home baker's goods are made to order, often personalised, and are not returnable in practice. That is why returns were deliberately deprioritised for Tier 2 and belong here in Tier 3.
+- A return is recorded against its invoice; a refund or credit adjusts the invoice total. The item's fate follows one rule: **sealed retail items restock; returned food never goes back on sale** — it is written off against its original batch with its cost recorded (the same wastage record the Insight ring will report on). A return never resets a batch's expiry, exactly as with cutting.
+
 **Not in the launch builds (owner's correction, 3 Dec 2026): collecting payments from a bakery's customers.** No payment-link-on-invoice feature and no per-bakery Razorpay integration in the core programme — for now, Razorpay exists in this plan for exactly one purpose: **selling BakeFlow itself to bakeries** — the ₹1 validation payment and Tier 2 / Tier 3 subscriptions, all into the owner's own Razorpay account (registered under BakeFlow and his name). Invoices keep their existing in-app payment-status handling. The customer-payments idea is a good one, though — the owner has placed it in the **Phase 2 Collections ring** (below), to be built when bakeries ask for it.
 
 **Later rings (Phase 2):** **Collections** — a payment link on each invoice via the bakery's *own* Razorpay account (their revenue, their KYC), a webhook flips the invoice to Paid, pending/part-paid states give dues tracking with email reminders · supplier directory + per-supplier price history + reorder lists · production planning (tomorrow's bake list, recipe scaling, sub-recipes) · attendance & payroll (Labour Settings already holds every salary) · production-vs-sales-vs-wastage reports · expense ledger + GST-ready sales export.

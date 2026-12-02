@@ -22,7 +22,8 @@
 | 11 | [File Structure](./11_file_structure.md) | Complete project directory tree with file descriptions |
 | 12 | [Testing and Quality](./12_testing_and_quality.md) | Test scripts, manual checklist, known issues, future improvements |
 | 13 | [User Journey Maps](./13_user_journey.md) | Persona-driven step-by-step user journeys for Owner, Employee, and Customer |
-| 14 | [Product Tiers & Roadmap](./14_product_tiers_and_roadmap.md) | The two product tiers (Home Baker / Live Bakery), Ready Stock design, WhatsApp production fix, Razorpay payments, build order |
+| 14 | [Product Tiers & Roadmap](./14_product_tiers_and_roadmap.md) | The three pricing tiers (Free Pilot / Core / Live Bakery), Ready Stock design, email messaging, Razorpay subscription billing, committed build order |
+| — | [Future Enhancements Roadmap](./future_enhancements_roadmap.md) | Everything deliberately left out of the launch programme: Phase 2 rings, deferred fixes, polish backlog — each with its reason and trigger |
 
 ---
 
