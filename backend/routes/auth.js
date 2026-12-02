@@ -359,16 +359,10 @@ router.get('/employees', async (req, res) => {
 });
 
 // POST /api/auth/demo
-// Issues a demo JWT — no Google sign-in required
-// Password is controlled by DEMO_PASSWORD env var (default: demo1234)
+// Issues a demo JWT — no Google sign-in and no password required.
+// The demo tenant holds sample data only and is reset + re-seeded
+// on every demo login, so the demo is safe to leave open.
 router.post('/demo', async (req, res) => {
-  const { password } = req.body;
-  const demoPassword = process.env.DEMO_PASSWORD || 'demo1234';
-
-  if (!password || password !== demoPassword) {
-    return res.status(401).json({ success: false, error: 'Invalid demo password' });
-  }
-
   try {
     // Use a fixed UUID for the demo tenant (stable across restarts)
     const DEMO_TENANT_ID = process.env.DEMO_TENANT_ID || 'd0000000-0000-0000-0000-000000000001';

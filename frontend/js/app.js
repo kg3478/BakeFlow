@@ -2590,56 +2590,19 @@ function backToSignin() {
   document.getElementById('auth-overlay').style.display = 'flex';
 }
 
-// ── Demo Login (password-modal flow) ─────────────────────────
+// ── Demo Login (one-click — no password) ─────────────────────
 
-function showDemoModal() {
-  document.getElementById('auth-overlay').style.display = 'none';
-  const m = document.getElementById('demo-modal');
-  m.classList.remove('hidden');
-  m.style.display = 'flex';
-  const inp = document.getElementById('demo-password-input');
-  if (inp) { inp.value = ''; inp.focus(); }
-  const errEl = document.getElementById('demo-error');
-  if (errEl) errEl.style.display = 'none';
-}
-
-function closeDemoModal() {
-  const m = document.getElementById('demo-modal');
-  m.classList.add('hidden');
-  m.style.display = 'none';
-  document.getElementById('auth-overlay').style.display = 'flex';
-}
-
-function toggleDemoPassVis() {
-  const inp = document.getElementById('demo-password-input');
-  const icon = document.getElementById('demo-eye-icon');
-  if (!inp) return;
-  if (inp.type === 'password') { inp.type = 'text'; if (icon) icon.className = 'ti ti-eye-off'; }
-  else { inp.type = 'password'; if (icon) icon.className = 'ti ti-eye'; }
-}
-
-async function submitDemoLogin() {
-  const password = (document.getElementById('demo-password-input').value || '').trim();
-  const errEl = document.getElementById('demo-error');
-  const btn = document.getElementById('demo-submit-btn');
-
-  if (!password) {
-    errEl.textContent = 'Please enter the demo password.';
-    errEl.style.display = 'block';
-    return;
-  }
-
-  errEl.style.display = 'none';
-  if (btn) { btn.disabled = true; btn.textContent = 'Entering demo…'; }
-
+async function enterDemo() {
+  const btn = document.getElementById('demo-login-btn');
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.style.pointerEvents = 'none'; }
   try {
     const res = await fetch('/api/auth/demo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password })
+      body: JSON.stringify({})
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Incorrect demo password');
+    if (!res.ok) throw new Error(data.error || 'Could not start the demo');
 
     const session = {
       name: data.user.name || 'Demo User',
@@ -2653,18 +2616,35 @@ async function submitDemoLogin() {
     localStorage.setItem('bakeflow_token', data.token);
     localStorage.setItem('bakeflow_session', JSON.stringify(session));
     currentSession = session;
-    document.getElementById('demo-modal').style.display = 'none';
-    document.getElementById('demo-modal').classList.add('hidden');
+    const m = document.getElementById('demo-modal');
+    if (m) { m.style.display = 'none'; m.classList.add('hidden'); }
     applySession();
   } catch (err) {
-    errEl.textContent = err.message || 'Incorrect demo password. Please try again.';
-    errEl.style.display = 'block';
-    if (btn) { btn.disabled = false; btn.textContent = 'Enter Demo →'; }
+    alert(err.message || 'Could not start the demo. Please try again.');
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.style.pointerEvents = ''; }
   }
 }
 
-// Keep old name as alias (backward-compat with cached JS)
-function loginDemo() { showDemoModal(); }
+// Backward-compat aliases — older cached pages may still call these names.
+function showDemoModal() { enterDemo(); }
+function submitDemoLogin() { enterDemo(); }
+function loginDemo() { enterDemo(); }
+
+function closeDemoModal() {
+  const m = document.getElementById('demo-modal');
+  if (!m) return;
+  m.classList.add('hidden');
+  m.style.display = 'none';
+  document.getElementById('auth-overlay').style.display = 'flex';
+}
+
+function toggleDemoPassVis() {
+  const inp = document.getElementById('demo-password-input');
+  const icon = document.getElementById('demo-eye-icon');
+  if (!inp) return;
+  if (inp.type === 'password') { inp.type = 'text'; if (icon) icon.className = 'ti ti-eye-off'; }
+  else { inp.type = 'password'; if (icon) icon.className = 'ti ti-eye'; }
+}
 
 async function submitRole() {
   const roleInput = document.querySelector('input[name="role"]:checked');
