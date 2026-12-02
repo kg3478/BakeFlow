@@ -2551,18 +2551,32 @@ async function initAuth() {
   initGoogleSignIn();
 }
 
-function initGoogleSignIn() {
-  if (!businessConfig.googleClientId || !window.google) return;
+async function initGoogleSignIn(attempt = 0) {
+  // The Google script loads async and the config fetch can fail
+  // transiently (e.g. a rate-limit blip). Retry for ~15s instead of
+  // silently leaving the login screen with no sign-in button.
+  if (!businessConfig.googleClientId && attempt > 0 && attempt % 6 === 0) {
+    try { businessConfig = await API.getConfig(); } catch(e) {}
+  }
+  if (!businessConfig.googleClientId || !window.google) {
+    if (attempt < 30) { setTimeout(() => initGoogleSignIn(attempt + 1), 500); return; }
+    const el = document.getElementById('g-signin-btn');
+    if (el && !el.children.length) el.innerHTML = '<p style="font-size:13px;color:#8a6d3b;max-width:280px;text-align:center;">Google sign-in could not load. Please check your connection or ad-blocker, then refresh this page.</p>';
+    return;
+  }
   try {
     google.accounts.id.initialize({
       client_id: businessConfig.googleClientId,
       callback: handleGoogleCredential,
       auto_select: false,
     });
-    google.accounts.id.renderButton(
-      document.getElementById('g-signin-btn'),
-      { theme: 'outline', size: 'large', text: 'signin_with', width: 280 }
-    );
+    const btnEl = document.getElementById('g-signin-btn');
+    if (btnEl && !btnEl.children.length) {
+      google.accounts.id.renderButton(
+        btnEl,
+        { theme: 'outline', size: 'large', text: 'signin_with', width: 280 }
+      );
+    }
   } catch(e) { console.warn('Google Sign-In init failed:', e.message); }
 }
 

@@ -198,26 +198,40 @@
     let googleId = '';
     let email = '';
 
-    // Fetch config for Google client ID
-    window.addEventListener('load', async () => {
+    // Fetch config for Google client ID. The Google script loads async
+    // and the config fetch can fail transiently (e.g. a rate-limit
+    // blip), so retry for ~15s instead of silently leaving the page
+    // without a sign-in button.
+    let signupConfig = null;
+    async function initGoogleSignup(attempt = 0) {
       try {
-        const res = await fetch('/api/auth/config');
-        const config = await res.json();
-        if (config.googleClientId && window.google) {
+        if (!signupConfig || !signupConfig.googleClientId) {
+          const res = await fetch('/api/auth/config');
+          signupConfig = await res.json();
+        }
+        if (signupConfig.googleClientId && window.google) {
           google.accounts.id.initialize({
-            client_id: config.googleClientId,
+            client_id: signupConfig.googleClientId,
             callback: handleGoogleCredential,
             auto_select: false
           });
-          google.accounts.id.renderButton(
-            document.getElementById('g-signup-btn'),
-            { theme: 'dark', size: 'medium', text: 'signup_with', width: 240 }
-          );
+          const btnEl = document.getElementById('g-signup-btn');
+          if (btnEl && !btnEl.children.length) {
+            google.accounts.id.renderButton(
+              btnEl,
+              { theme: 'dark', size: 'medium', text: 'signup_with', width: 240 }
+            );
+          }
+          return;
         }
       } catch (err) {
         console.error('Config load error:', err);
       }
-    });
+      if (attempt < 30) { setTimeout(() => initGoogleSignup(attempt + 1), 500); return; }
+      const el = document.getElementById('g-signup-btn');
+      if (el && !el.children.length) el.innerHTML = '<p style="font-size:12px;color:var(--text-muted);max-width:260px;text-align:center;">Google sign-in could not load. Please check your connection or ad-blocker, then refresh this page.</p>';
+    }
+    window.addEventListener('load', () => initGoogleSignup());
 
     function handleGoogleCredential(response) {
       const payload = JSON.parse(atob(response.credential.split('.')[1]));

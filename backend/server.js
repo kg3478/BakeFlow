@@ -110,7 +110,15 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 
 // ── Public / Auth Routes (rate-limited) ──────────────────────
 // 20 login attempts per 15 minutes per IP — prevents brute force
-app.use('/api/auth', rateLimit(20, 15 * 60 * 1000), require('./routes/auth'));
+// The strict auth limiter guards the credential endpoints. The public
+// config read is exempt: it returns only the Google client ID (not a
+// secret — it ships in every page), and if it were limited, a tripped
+// limiter would silently remove the Google sign-in button itself.
+const authRateLimit = rateLimit(20, 15 * 60 * 1000);
+app.use('/api/auth', (req, res, next) => {
+  if (req.method === 'GET' && req.path === '/config') return next();
+  return authRateLimit(req, res, next);
+}, require('./routes/auth'));
 
 // ── Health Check ─────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

@@ -53,6 +53,8 @@ Implementation: `Map<IP, timestamp[]>` cleaned every 5 minutes. Prevents brute-f
 
 > **Proxy note:** the server sets `app.set('trust proxy', 1)` so `req.ip` is the real visitor IP behind Render's proxy. Without it, every visitor shared the proxy's single bucket and 20 failed logins anywhere locked out everyone (fixed December 2026).
 
+> **Config exemption:** `GET /api/auth/config` is exempt from the auth limiter — it returns only the public Google client ID, and a tripped limiter otherwise silently removes the Google sign-in button itself (the pages fetch this config to render it). Both sign-in pages also retry the Google button initialisation for ~15 seconds and show a visible fallback message if Google's script cannot load, rather than failing silently (fixed December 2026).
+
 ---
 
 ## 4. Multi-Tenant Data Isolation
