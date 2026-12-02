@@ -136,7 +136,7 @@ class SheetsClient {
               return query(args);
             }
 
-            const bypassModels = ['Tenant', 'PlatformAdmin'];
+            const bypassModels = ['Tenant', 'PlatformAdmin', 'EmailOtp'];
             if (bypassModels.includes(model)) {
               return query(args);
             }

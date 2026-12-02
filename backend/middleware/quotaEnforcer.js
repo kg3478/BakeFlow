@@ -1,10 +1,12 @@
 const db = require('../sheets/sheetsClient');
+const { PLANS, resolvePlan } = require('../config/plans');
 
-const PLAN_LIMITS = {
-  free: { gemini_scans: 30, whatsapp_sends: 50 },
-  starter: { gemini_scans: 200, whatsapp_sends: 500 },
-  pro: { gemini_scans: 1000, whatsapp_sends: 2000 }
-};
+// Quotas come from the single plans config (backend/config/plans.js).
+// Legacy plan ids (starter/pro) resolve to their tier equivalents there.
+const PLAN_LIMITS = {};
+for (const id of Object.keys(PLANS)) PLAN_LIMITS[id] = PLANS[id].quotas;
+PLAN_LIMITS.starter = PLANS.tier2.quotas;
+PLAN_LIMITS.pro = PLANS.tier3.quotas;
 
 // The public demo shares the platform's Gemini key and resets freely, so
 // without a cap anyone could burn the platform's scan quota through it.
@@ -43,7 +45,7 @@ async function enforceQuota(req, res, next) {
     if (!tenant) return next();
 
     const plan = tenant.plan || 'free';
-    const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+    const limits = resolvePlan(plan).quotas;
 
     const now = new Date();
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -63,6 +65,24 @@ async function enforceQuota(req, res, next) {
         return res.status(402).json({
           success: false,
           error: `Quota Exceeded: Your current plan (${plan}) allows a maximum of ${limits.gemini_scans} Gemini AI scans per month. Please contact support to upgrade.`
+        });
+      }
+    }
+
+    // Check invoice email limit (Resend)
+    if (path.includes('/send-email')) {
+      const emailCount = await db.prisma.auditLog.count({
+        where: {
+          tenantId,
+          action: 'SEND_INVOICE_EMAIL',
+          timestamp: { gte: startTimestamp }
+        }
+      });
+
+      if (emailCount >= limits.email_sends) {
+        return res.status(402).json({
+          success: false,
+          error: `Quota Exceeded: Your current plan (${plan}) allows a maximum of ${limits.email_sends} invoice emails per month. Please contact support to upgrade.`
         });
       }
     }

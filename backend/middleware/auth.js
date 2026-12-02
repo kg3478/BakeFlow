@@ -32,13 +32,22 @@ module.exports = async (req, res, next) => {
         return res.status(403).json({ success: false, error: 'Access Denied: This bakery account is suspended. Please contact platform support.' });
       }
 
-      // Enforce 2-month trial limit on Free Beta plan
-      if (tenant.plan === 'free') {
-        const twoMonthsMs = 60 * 24 * 60 * 60 * 1000;
-        const elapsed = Date.now() - new Date(tenant.createdAt).getTime();
-        if (elapsed > twoMonthsMs) {
-          return res.status(403).json({ success: false, error: 'Access Denied: Your 2-month Free Beta period has ended. Please contact support to upgrade.' });
-        }
+      // Plan-period gate (Dec 2026 tier model — replaces the old 60-day
+      // Free Beta rule). A tenant is gated only when a plan period end is
+      // recorded AND has passed: an expired pilot, or a subscription that
+      // was not renewed. Tenants with planExpiresAt = null (grandfathered,
+      // onboarded before the tier model) are never gated. The frontend
+      // turns code PLAN_EXPIRED into the plan-choice wall; the tenant's
+      // data is untouched and access restores the moment a plan is active.
+      if (tenant.planExpiresAt && new Date(tenant.planExpiresAt).getTime() < Date.now()) {
+        return res.status(403).json({
+          success: false,
+          code: 'PLAN_EXPIRED',
+          planExpired: true,
+          plan: tenant.plan,
+          planExpiresAt: tenant.planExpiresAt,
+          error: 'Your plan period has ended. Please choose a plan to continue using BakeFlow.'
+        });
       }
     }
 

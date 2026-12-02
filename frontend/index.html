@@ -706,6 +706,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="resetSale()"><i class="ti ti-refresh"></i> Reset</button>
           <button class="btn btn-sm" onclick="printInvoice()"><i class="ti ti-printer"></i> Print / PDF</button>
+          <button class="btn btn-sm" onclick="sendSaleEmail()"><i class="ti ti-mail"></i> Email</button>
           <button class="btn btn-sm" onclick="sendSaleWhatsApp()"><i class="ti ti-brand-whatsapp"></i> WhatsApp</button>
           <button class="btn btn-gold" onclick="saveSaleInvoice()"><i class="ti ti-device-floppy"></i> Save Invoice</button>
         </div>
@@ -777,7 +778,7 @@
     </div>
     <div class="card">
       <table>
-        <thead><tr><th>Invoice #</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>By</th><th>Date</th><th>WhatsApp</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Invoice #</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>By</th><th>Date</th><th>WhatsApp</th><th>Email</th><th>Actions</th></tr></thead>
         <tbody id="invoices-table-body"></tbody>
       </table>
     </div>
@@ -1556,6 +1557,22 @@
       <button class="btn btn-sm" onclick="cancelConfirm()">Cancel</button>
       <button class="btn btn-sm btn-danger-solid" id="confirm-action-btn" onclick="executeConfirm()"><i class="ti ti-trash" id="confirm-btn-icon"></i> <span id="confirm-btn-label">Delete</span></button>
     </div>
+  </div>
+</div>
+
+<!-- Plan-choice wall: shown when the tenant's plan period has ended
+     (pilot finished / subscription lapsed). Blocking by design; the
+     tenant's data is untouched behind it. Populated by showPlanWall(). -->
+<div id="plan-wall" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(43,33,24,0.92);align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+  <div style="max-width:760px;width:100%;background:var(--bo-bg,#fdf8f2);border-radius:16px;padding:28px;margin:auto;">
+    <h2 style="margin:0 0 8px;text-align:center;">Your BakeFlow plan has ended</h2>
+    <p id="plan-wall-note" style="text-align:center;color:var(--bo-muted);margin:0 0 20px;">Your bakery data is completely safe — pick a plan to pick up right where you left off.</p>
+    <div id="plan-wall-cards" style="display:flex;gap:16px;flex-wrap:wrap;">
+      <p style="color:var(--bo-muted);text-align:center;width:100%;">Loading plans…</p>
+    </div>
+    <p style="text-align:center;margin:20px 0 0;">
+      <a href="#" onclick="localStorage.removeItem('bakeflow_token');localStorage.removeItem('bakeflow_session');location.reload();return false;" style="color:var(--bo-muted);">Sign out</a>
+    </p>
   </div>
 </div>
 

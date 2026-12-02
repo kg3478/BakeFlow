@@ -37,13 +37,19 @@ BakeFlow/
 │   ├── .env.example                   # Template for environment variables
 │   │
 │   ├── prisma/
-│   │   └── schema.prisma              # 🗄️ Database schema (13 models)
+│   │   └── schema.prisma              # 🗄️ Database schema (14 models)
+│   │
+│   ├── config/
+│   │   └── plans.js                   # 💳 THE single source for plans, prices & quotas
+│   │
+│   ├── services/
+│   │   └── mailer.js                  # ✉️ The one email sender (Resend): OTPs + invoices
 │   │
 │   ├── middleware/
-│   │   ├── auth.js                    # JWT verification + tenant status check
+│   │   ├── auth.js                    # JWT verification + tenant status + plan-period gate
 │   │   ├── tenantContext.js           # AsyncLocalStorage tenant scope injection
 │   │   ├── requireRole.js             # Role-based access control middleware
-│   │   └── quotaEnforcer.js          # Monthly AI/WhatsApp quota enforcement
+│   │   └── quotaEnforcer.js          # Monthly AI/WhatsApp/email quotas (from config/plans.js)
 │   │
 │   ├── routes/
 │   │   ├── auth.js                    # 🔐 Google OAuth + employee login + OTP
@@ -51,7 +57,7 @@ BakeFlow/
 │   │   ├── packaging.js               # 📦 Packaging CRUD + stock management
 │   │   ├── products.js                # 🎂 Product catalog CRUD
 │   │   ├── orders.js                  # 📋 Custom orders CRUD
-│   │   ├── sales.js                   # 🧾 GST invoices + WhatsApp delivery
+│   │   ├── sales.js                   # 🧾 GST invoices + email/WhatsApp delivery
 │   │   ├── invoice.js                 # 🤖 Gemini Vision AI invoice scanner
 │   │   ├── customers.js               # 👥 CRM customer management
 │   │   ├── team.js                    # 👤 Employee management + session log
@@ -121,7 +127,7 @@ JWT verification middleware applied globally to all `/api/*` routes (except `/ap
 - Validates `Bearer <token>` format
 - Verifies JWT signature with `JWT_SECRET`
 - Checks tenant status (blocks suspended/pending tenants in real-time)
-- Enforces 2-month Free Beta trial expiry
+- Enforces the plan-period gate (`planExpiresAt` → `403 PLAN_EXPIRED`)
 
 ### backend/middleware/tenantContext.js
 Sets up `AsyncLocalStorage` with the current `tenantId` and `role` extracted from the JWT. This context is then read by the Prisma query extension to scope all DB queries.

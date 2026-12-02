@@ -35,6 +35,12 @@ const API = {
       let errorText = msg;
       try {
         const parsed = JSON.parse(msg);
+        // Plan-period gate: the tenant's pilot/subscription has ended.
+        // Show the plan-choice wall (defined in app.js) instead of a
+        // bare error — the data is safe, a plan restores full access.
+        if (parsed.code === 'PLAN_EXPIRED' && typeof window.showPlanWall === 'function') {
+          window.showPlanWall(parsed);
+        }
         if (parsed.error) errorText = parsed.error;
         else if (parsed.message) errorText = parsed.message;
       } catch (_) {}
@@ -210,6 +216,16 @@ const API = {
   sendSaleWhatsApp(id) {
     return this._req(`/sales/${id}/send-whatsapp`, { method: 'POST' });
   },
+
+  sendSaleEmail(id, email) {
+    return this._req(`/sales/${id}/send-email`, {
+      method: 'POST',
+      body: JSON.stringify(email ? { email } : {}),
+    });
+  },
+
+  // ── Plans ─────────────────────────────────────────────────────
+  getPlans() { return this._req('/plans'); },
 
   deductInventory(id) {
     return this._req(`/sales/${id}/deduct-inventory`, { method: 'POST' });

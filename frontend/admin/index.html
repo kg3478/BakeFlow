@@ -605,9 +605,9 @@
             <div class="form-group">
               <label class="form-label">Tier / Subscription Plan</label>
               <select id="ob-plan">
-                <option value="free">Free Beta (2 months)</option>
-                <option value="starter">Starter tier</option>
-                <option value="pro">Pro tier</option>
+                <option value="pilot">Free Pilot — 30 days, all features</option>
+                <option value="tier2">Core — ₹999/month</option>
+                <option value="tier3">Live Bakery — ₹1,999/month</option>
               </select>
             </div>
             <button class="btn" onclick="submitOnboard()">Create Tenant Account</button>
@@ -908,15 +908,26 @@
       tbody.innerHTML = activeTenants.map(t => {
         const isSuspended = t.status === 'suspended';
         const badgeClass = isSuspended ? 'badge-danger' : 'badge-success';
-        const actionBtn = isSuspended 
+        const actionBtn = isSuspended
           ? `<button class="btn btn-secondary btn-xs" onclick="reactivateTenant('${t.id}')">Reactivate</button>`
           : `<button class="btn btn-secondary btn-xs" style="color:var(--danger);" onclick="suspendTenant('${t.id}')">Suspend</button>`;
+        // Plan period: days remaining from planExpiresAt (null = no expiry;
+        // plan 'free' = owner-chosen free mode)
+        let periodInfo = t.plan === 'free'
+          ? '<span style="font-size:11px;color:var(--gold);font-weight:600">free mode — no expiry</span>'
+          : '<span style="font-size:11px;color:var(--text-muted)">no expiry</span>';
+        if (t.planExpiresAt) {
+          const daysLeft = Math.ceil((new Date(t.planExpiresAt).getTime() - Date.now()) / 86400000);
+          periodInfo = daysLeft < 0
+            ? '<span style="font-size:11px;color:var(--danger);font-weight:600">period ended</span>'
+            : `<span style="font-size:11px;color:var(--text-muted)">${daysLeft} day${daysLeft === 1 ? '' : 's'} left</span>`;
+        }
 
         return `
           <tr>
             <td style="font-weight:500;">${esc(t.name)}</td>
             <td>${esc(t.email)}</td>
-            <td><span class="badge badge-info">${t.plan}</span></td>
+            <td><span class="badge badge-info">${t.plan}</span><br>${periodInfo}</td>
             <td><span class="badge ${badgeClass}">${t.status}</span></td>
             <td style="font-size:12px;color:var(--text-muted)">
               ${t.userCount} users · ${t.productCount} products · ${t.salesCount} sales
@@ -924,6 +935,7 @@
             <td>
               <div class="actions-cell">
                 ${actionBtn}
+                <button class="btn btn-secondary btn-xs" onclick="setTenantPlan('${t.id}')">Plan…</button>
                 <button class="btn btn-secondary btn-xs" onclick="resetPassword('${t.id}', '${esc(t.name.replace(/'/g, "\\'"))}')">Reset Password</button>
                 <button class="btn btn-secondary btn-xs" style="color:var(--danger);" onclick="deleteTenant('${t.id}', '${esc(t.name.replace(/'/g, "\\'"))}')">Delete</button>
               </div>
@@ -964,6 +976,32 @@
       } catch (err) {
         alert('Action failed: ' + err.message);
       }
+    }
+
+    async function setTenantPlan(id) {
+      // Owner plan controls: comps, extensions, manual renewals.
+      //   pilot / tier2 / tier3  -> set the plan, fresh 30-day period
+      //   +N (e.g. +30)          -> extend the current period by N days
+      const input = prompt('Set plan for this bakery:\n\n• Type  pilot ,  tier2  or  tier3  to set the plan (starts a fresh 30-day period)\n• Type  free  to keep this bakery on FREE MODE — no expiry, free-plan quotas, never asked to pay\n• Type  +30  to extend the current period by 30 days (any number works)');
+      if (input === null) return;
+      const value = input.trim().toLowerCase();
+      let body = null;
+      if (value === 'pilot' || value === 'tier2' || value === 'tier3' || value === 'free') body = { plan: value };
+      else if (/^\+\d+$/.test(value)) body = { extendDays: parseInt(value.slice(1), 10) };
+      else { alert('Unrecognised input. Nothing was changed.'); return; }
+      try {
+        const res = await fetch(`/api/admin/tenants/${id}/plan`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Plan update failed');
+        alert(data.tenant.plan === 'free'
+          ? 'Plan updated: FREE MODE — this bakery has no expiry and will never be asked to pay.'
+          : `Plan updated: ${data.tenant.plan}, period ends ${data.tenant.planExpiresAt ? new Date(data.tenant.planExpiresAt).toLocaleDateString('en-IN') : '—'}.`);
+        loadData();
+      } catch (err) { alert('Plan update failed: ' + err.message); }
     }
 
     async function resetPassword(id, name) {

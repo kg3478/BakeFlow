@@ -145,7 +145,7 @@ POST /api/auth/otp-verify (email + otp + newPassword)
 | Cross-tenant data leak | Prisma query extension auto-scopes ALL queries to tenantId |
 | JWT tampering | HS256 signature with min 32-char secret; 7d expiry |
 | Suspended tenant access | Auth middleware checks tenant.status on EVERY request |
-| Free-tier abuse | 2-month trial auto-lock in auth middleware |
+| Free-tier abuse | 30-day pilot expiry gate in auth middleware (`planExpiresAt`); onboarding requires a verified email OTP + a ₹1 validation payment |
 | API key leakage | API keys stored as SHA-256 hashes only; raw key shown once |
 | Webhook forgery | HMAC-SHA256 signature in X-BakeFlow-Signature header |
 | XSS | X-XSS-Protection + X-Content-Type-Options headers, plus output escaping (`esc()`) on every user-content render in the app and admin console (stored-XSS safe) |

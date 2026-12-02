@@ -152,7 +152,7 @@
   <div class="signup-card">
     <div class="logo"><img src="/assets/logo.png" alt="BakeFlow logo" style="width:72px;height:72px;border-radius:19px;box-shadow:0 10px 28px rgba(58,35,23,0.35);"></div>
     <h1 class="title">BakeFlow ERP</h1>
-    <p class="subtitle">Apply for Beta Platform Access</p>
+    <p class="subtitle">Start your free pilot — 30 days, all features unlocked</p>
     
     <!-- Google Button to auto-fill Owner Google ID and Email -->
     <div style="margin-bottom:20px;display:flex;flex-direction:column;align-items:center;gap:8px;">
@@ -173,6 +173,17 @@
     <div class="form-group">
       <label class="form-label">Owner Google ID (sub)</label>
       <input type="text" id="owner-google-id" placeholder="Auto-fills from Google sign-in..." readonly>
+    </div>
+
+    <!-- Step 2: email verification. Only a verified email can submit a
+         request, so the approval queue holds real bakeries only. -->
+    <div class="form-group">
+      <label class="form-label">Step 2: Verify your email</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="flex:1;" disabled>
+        <button type="button" class="btn" id="otp-send-btn" style="width:auto;padding:10px 16px;" onclick="sendOtp()">Send code</button>
+      </div>
+      <p id="otp-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;">We will email a 6-digit code to your owner email above.</p>
     </div>
 
     <button class="btn" onclick="submitRequest()">Submit Access Request</button>
@@ -212,9 +223,45 @@
       const payload = JSON.parse(atob(response.credential.split('.')[1]));
       googleId = payload.sub;
       email = payload.email;
-      
+
       document.getElementById('owner-email').value = email;
       document.getElementById('owner-google-id').value = googleId;
+    }
+
+    async function sendOtp() {
+      const statusEl = document.getElementById('otp-status');
+      const btn = document.getElementById('otp-send-btn');
+      if (!email) {
+        statusEl.textContent = 'Complete Step 1 (Sign in with Google) first, so we know where to send the code.';
+        statusEl.style.color = 'var(--danger)';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        const res = await fetch('/api/auth/request-access/otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          statusEl.textContent = 'Code sent — check your inbox (valid for 10 minutes). Enter it above, then submit your request.';
+          statusEl.style.color = 'var(--success)';
+          document.getElementById('otp-code').disabled = false;
+          document.getElementById('otp-code').focus();
+          btn.textContent = 'Resend code';
+        } else {
+          statusEl.textContent = data.error || 'Could not send the code. Please try again.';
+          statusEl.style.color = 'var(--danger)';
+          btn.textContent = 'Send code';
+        }
+      } catch (err) {
+        statusEl.textContent = 'Network error: ' + err.message;
+        statusEl.style.color = 'var(--danger)';
+        btn.textContent = 'Send code';
+      }
+      btn.disabled = false;
     }
 
     async function submitRequest() {
@@ -238,11 +285,19 @@
         return;
       }
 
+      const otp = document.getElementById('otp-code').value.trim();
+      if (!otp) {
+        msgEl.textContent = 'Please complete Step 2 — enter the 6-digit code we emailed you.';
+        msgEl.classList.add('error-msg');
+        msgEl.style.display = 'block';
+        return;
+      }
+
       try {
         const res = await fetch('/api/auth/request-access', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, googleId })
+          body: JSON.stringify({ name, email, googleId, otp })
         });
         const data = await res.json();
 
@@ -252,6 +307,7 @@
           document.getElementById('bakery-name').value = '';
           document.getElementById('owner-email').value = '';
           document.getElementById('owner-google-id').value = '';
+          document.getElementById('otp-code').value = '';
           googleId = '';
           email = '';
         } else {

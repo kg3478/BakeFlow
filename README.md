@@ -89,7 +89,7 @@ Neon PostgreSQL
 - **API keys**: Stored as SHA-256 hashes only — raw key shown once at creation
 - **Webhooks**: HMAC-SHA256 signed with per-tenant secret
 - **Rate limiting**: Built-in sliding window on auth endpoints (no external package)
-- **Free Beta enforcement**: Free-plan tenants auto-locked after 2 months
+- **Plan-period enforcement**: tenants whose plan period has ended (pilot/subscription) are gated with `403 PLAN_EXPIRED`; grandfathered tenants are never gated
 
 ---
 
@@ -141,13 +141,13 @@ Add all environment variables in the Render dashboard. See [`DEPLOYMENT_CHECKLIS
 
 ## Plans & Quotas
 
-| Plan | AI Scans / month | WhatsApp / month | Max Bakeries |
+| Plan | AI Scans / month | WhatsApp / month | Invoice Emails / month |
 |---|---|---|---|
-| Free Beta | 30 | 50 | 5 active free bakeries (platform-wide) |
-| Starter | 200 | 500 | Unlimited |
-| Pro | 1,000 | 2,000 | Unlimited |
+| Free Pilot (30 days, all features) | 1,000 | 2,000 | 2,000 |
+| Tier 2 — Core (₹999/mo) | 200 | 500 | 500 |
+| Tier 3 — Live Bakery (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
 
-Quotas enforced by counting `AuditLog` entries — no separate counter table.
+Plans, prices and quotas live in one config (`backend/config/plans.js`). Quotas enforced by counting `AuditLog` entries — no separate counter table. No cap on the number of bakeries.
 
 ---
 

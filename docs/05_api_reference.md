@@ -61,14 +61,22 @@ Returns public config for the frontend (no auth required).
 
 ---
 
+### POST /api/auth/request-access/otp
+Onboarding step 1: email a 6-digit verification code (Resend). Codes are stored SHA-256 hashed, expire in 10 minutes, allow 5 attempts, and a resend is rate-limited to one per minute per email. An email that already has a bakery or a pending request gets `409`.
+
+**Request:** `{ "email": "owner@gmail.com" }`
+**Response:** `{ "success": true, "message": "..." }` · `503` when email is not configured on the server.
+
+---
+
 ### POST /api/auth/request-access
-Public self-serve onboarding form submission.
+Public self-serve onboarding form submission. Requires the email OTP from the step above — the code is verified (and consumed) before the pending request is created, so the admin approval queue holds verified bakeries only. New requests are created on the `pilot` plan; approval starts the 30-day pilot (see Platform Admin).
 
 **Request:**
 ```json
-{ "name": "My Bakery", "email": "owner@gmail.com", "googleId": "...", "phone": "9876543210", "password": "secure123" }
+{ "name": "My Bakery", "email": "owner@gmail.com", "googleId": "...", "phone": "9876543210", "password": "secure123", "otp": "123456" }
 ```
-**Response:** `{ "success": true, "message": "..." }`
+**Response:** `{ "success": true, "message": "..." }` · `400` for a missing, incorrect or expired code.
 
 ---
 
@@ -165,6 +173,7 @@ Verify OTP and set new password.
 | POST | / | Create GST invoice |
 | DELETE | /:id | Soft delete invoice |
 | POST | /:id/send-whatsapp | Send invoice via Twilio WhatsApp (quota-enforced) |
+| POST | /:id/send-email | Email the invoice via Resend — the primary invoice channel (quota-enforced). Body `{ "email": "..." }` optional; falls back to the customer record's email, else `400 no_email`. Demo sends are simulated. Sets `emailSent/emailSentAt/emailSentBy` and audit-logs `SEND_INVOICE_EMAIL` |
 | POST | /:id/deduct-inventory | Mark inventory as deducted |
 
 **POST / Body:**
@@ -319,7 +328,8 @@ The calculator derives one blended hourly rate from this: total monthly labour c
 | POST | /tenants | Onboard a new bakery tenant |
 | PUT | /tenants/:id/suspend | Suspend bakery |
 | PUT | /tenants/:id/reactivate | Reactivate bakery |
-| PUT | /tenants/:id/approve | Approve pending onboarding request (idempotent) |
+| PUT | /tenants/:id/approve | Approve pending onboarding request (idempotent). Approval starts the tenant's plan period: the 30-day all-features pilot by default, or a paid plan when the body names one (`{ "plan": "tier2" }`) |
+| PATCH | /tenants/:id/plan | Set a tenant's plan and/or period end — comps, extensions, manual renewals. Body (any of): `{ "plan": "tier2" }`, `{ "extendDays": 30 }`, `{ "planExpiresAt": "<ISO date>" }`. `{ "plan": "free" }` keeps the bakery on **free mode** — free-plan quotas, period end cleared, never expiry-gated (owner override for chosen bakeries; admin-only, never self-serve). Audit-logged as `ADMIN_PLAN_CHANGE` |
 | PUT | /tenants/:id/reset-password | Reset a bakery owner's password (bcrypt-hashed; passwords can never be read back) |
 | DELETE | /tenants/:id | Permanently delete a tenant and all its data (admin UI requires typing the exact bakery name) |
 | GET | /metrics | Platform totals (tenant count, invoice count, etc.) |
@@ -348,6 +358,16 @@ The calculator derives one blended hourly rate from this: total monthly labour c
   "notes": "Birthday order"
 }
 ```
+
+---
+
+## Plans (/api/plans)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/plans | Public plan catalogue — pilot, Tier 2 (Core, ₹999/mo, launch anchor ₹2,999) and Tier 3 (Live Bakery, ₹1,999/mo, anchor ₹4,999) with quotas and feature lists. Read from the single plans config (`backend/config/plans.js`); the signup page and the plan-choice wall render from it |
+
+**Plan-period gate:** when a tenant's `planExpiresAt` has passed, every authenticated `/api` request answers `403` with `{ "code": "PLAN_EXPIRED", "planExpired": true, "plan": "...", "planExpiresAt": "..." }`. The frontend turns this into the plan-choice wall. Tenants with no `planExpiresAt` (grandfathered) are never gated.
 
 ---
 

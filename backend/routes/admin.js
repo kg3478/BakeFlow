@@ -2,6 +2,14 @@ const express = require('express');
 const router = express.Router();
 const db = require('../sheets/sheetsClient');
 const bcrypt = require('bcryptjs');
+const { PLANS, resolvePlan } = require('../config/plans');
+
+// End of a fresh plan period starting now (pilot and paid plans alike run
+// in 30-day periods — see backend/config/plans.js).
+function periodEnd(planId) {
+  const days = resolvePlan(planId).periodDays || 30;
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+}
 
 // Middleware to require role: 'platform_admin'
 const requirePlatformAdmin = async (req, res, next) => {
@@ -56,7 +64,10 @@ router.post('/tenants', async (req, res) => {
   }
 
   try {
-    const targetPlan = plan || 'free';
+    // Plan ids resolve through the single plans config: legacy ids
+    // (starter/pro) map to their tiers, and the retired 'free' beta
+    // onboards onto the 30-day all-features pilot instead.
+    const targetPlan = !plan || plan === 'free' ? 'pilot' : resolvePlan(plan).id;
     
     // Hash the password if provided
     let hashedPassword = null;
@@ -93,7 +104,12 @@ router.post('/tenants', async (req, res) => {
           googleId,
           phone: phone || existingTenant.phone,
           plan: targetPlan,
-          status: 'active'
+          status: 'active',
+          // A fresh period starts when the plan changes or the bakery is
+          // being reactivated; an unrelated details edit keeps the clock.
+          planExpiresAt: (existingTenant.plan !== targetPlan || existingTenant.status !== 'active')
+            ? periodEnd(targetPlan)
+            : existingTenant.planExpiresAt
         }
       });
 
@@ -136,16 +152,9 @@ router.post('/tenants', async (req, res) => {
       return res.json(updatedTenant);
     }
 
-    // Create brand new Tenant if none existed
-    if (targetPlan === 'free') {
-      const freeCount = await db.prisma.tenant.count({
-        where: { plan: 'free', status: 'active' }
-      });
-      if (freeCount >= 5) {
-        return res.status(400).json({ error: 'Limit reached: A maximum of 5 bakeries can run on the Free Beta plan concurrently.' });
-      }
-    }
-
+    // Create brand new Tenant if none existed.
+    // (The old 5-free-bakery cap was removed by owner decision, 3 Dec 2026:
+    // a public pilot cannot turn away its 6th bakery.)
     const tenant = await db.prisma.tenant.create({
       data: {
         name,
@@ -153,6 +162,7 @@ router.post('/tenants', async (req, res) => {
         googleId,
         phone: phone || null,
         plan: targetPlan,
+        planExpiresAt: periodEnd(targetPlan),
         status: 'active'
       }
     });
@@ -368,20 +378,14 @@ router.put('/tenants/:id/approve', async (req, res) => {
       }
     }
 
-    // Enforce max 5 free tier bakeries
-    if (tenant.plan === 'free') {
-      const freeCount = await db.prisma.tenant.count({
-        where: { plan: 'free', status: 'active' }
-      });
-      if (freeCount >= 5) {
-        return res.status(400).json({ error: 'Limit reached: A maximum of 5 bakeries can run on the Free Beta plan concurrently.' });
-      }
-    }
-
-    // Activate the tenant
+    // Activate the tenant and start its plan period. Approval is the
+    // pilot trigger (owner decision, 3 Dec 2026): a request approved
+    // without an explicit paid plan starts the 30-day all-features pilot
+    // today. (The old 5-free-bakery cap was removed — see POST /tenants.)
+    const approvedPlan = ['tier2', 'tier3'].includes(req.body?.plan) ? req.body.plan : 'pilot';
     await db.prisma.tenant.update({
       where: { id: req.params.id },
-      data: { status: 'active' }
+      data: { status: 'active', plan: approvedPlan, planExpiresAt: periodEnd(approvedPlan) }
     });
 
     // Create the Owner account (copies phone and password from the request record)
@@ -457,6 +461,64 @@ router.put('/tenants/:id/approve', async (req, res) => {
       return res.status(409).json({ error: 'This bakery already has an owner account or default settings — it looks already approved.' });
     }
     res.status(500).json({ error: 'Approval failed on the server. Please try again.' });
+  }
+});
+
+// PATCH /api/admin/tenants/:id/plan
+// Owner plan controls: set a tenant's plan and/or its period end — comps,
+// goodwill extensions, manual renewals. Body (all optional, combined
+// sensibly): { plan, extendDays, planExpiresAt }.
+//   plan alone        → plan set, fresh period from today
+//   extendDays        → period extended from the later of now / current end
+//   planExpiresAt     → explicit period end (ISO date)
+router.patch('/tenants/:id/plan', async (req, res) => {
+  try {
+    const tenant = await db.prisma.tenant.findUnique({
+      where: { id: req.params.id }
+    });
+    if (!tenant) return res.status(404).json({ error: 'Tenant not found' });
+
+    const { plan, extendDays, planExpiresAt } = req.body || {};
+    if (plan === undefined && extendDays === undefined && planExpiresAt === undefined) {
+      return res.status(400).json({ error: 'Nothing to change: send plan, extendDays or planExpiresAt.' });
+    }
+
+    const data = {};
+    let effectivePlan = tenant.plan;
+    if (plan !== undefined) {
+      // 'free' is a REAL assignment in this endpoint (unlike onboarding,
+      // where it maps to the pilot): the owner may keep a chosen bakery
+      // on free mode indefinitely — free-plan quotas and no period end,
+      // so the bakery is never expiry-gated. Admin-only, never self-serve.
+      effectivePlan = resolvePlan(plan).id;
+      data.plan = effectivePlan;
+    }
+    if (plan !== undefined && effectivePlan === 'free') {
+      data.planExpiresAt = null; // free mode: no clock, ever
+    } else if (planExpiresAt !== undefined) {
+      const d = new Date(planExpiresAt);
+      if (isNaN(d.getTime())) return res.status(400).json({ error: 'planExpiresAt is not a valid date.' });
+      data.planExpiresAt = d;
+    } else if (extendDays !== undefined) {
+      const days = Number(extendDays);
+      if (!Number.isFinite(days) || days <= 0) return res.status(400).json({ error: 'extendDays must be a positive number.' });
+      const currentEnd = tenant.planExpiresAt ? new Date(tenant.planExpiresAt).getTime() : 0;
+      const base = currentEnd > Date.now() ? new Date(currentEnd) : new Date();
+      data.planExpiresAt = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+    } else if (plan !== undefined) {
+      data.planExpiresAt = periodEnd(effectivePlan);
+    }
+
+    const updated = await db.prisma.tenant.update({
+      where: { id: tenant.id },
+      data
+    });
+    await db.addLogForTenant(tenant.id, 'ADMIN_PLAN_CHANGE',
+      `Plan set to ${updated.plan} by platform admin; period ends ${updated.planExpiresAt ? new Date(updated.planExpiresAt).toISOString().slice(0, 10) : '—'}`,
+      'Platform Admin', '', 'Tenant', tenant.id);
+    res.json({ success: true, tenant: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

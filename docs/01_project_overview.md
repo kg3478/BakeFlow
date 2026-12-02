@@ -76,14 +76,19 @@ Bakery businesses — especially small to medium Indian bakeries — face signif
 
 ## 6. Subscription Plans
 
-| Plan | AI Scans/month | WhatsApp/month | Platform Cap |
-|------|---------------|----------------|--------------|
-| Free Beta | 30 | 50 | 5 active free bakeries (platform-wide) |
-| Starter | 200 | 500 | Unlimited |
-| Pro | 1,000 | 2,000 | Unlimited |
+| Plan | AI Scans/month | WhatsApp/month | Invoice Emails/month |
+|------|---------------|----------------|----------------------|
+| Free Pilot (30 days, all features) | 1,000 | 2,000 | 2,000 |
+| Tier 2 — Core (₹999/mo) | 200 | 500 | 500 |
+| Tier 3 — Live Bakery (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
 
-> Quotas are enforced by counting AuditLog entries — no separate counter table needed.
-> Free Beta tenants are also auto-locked after 2 months.
+> Plans, prices and quotas live in ONE config — `backend/config/plans.js` — which every
+> screen, gate and quota check reads. Quotas are enforced by counting AuditLog entries —
+> no separate counter table needed. There is no cap on the number of bakeries.
+> When a tenant's plan period ends (pilot finished, subscription not renewed) the API
+> answers `403 PLAN_EXPIRED` and the app shows the plan-choice wall; data is never deleted.
+> The pre-Dec-2026 Free Beta plan is grandfathered (legacy quotas, never expiry-gated).
+> Full model: `docs/14_product_tiers_and_roadmap.md`.
 
 ---
 

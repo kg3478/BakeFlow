@@ -3,7 +3,20 @@ const router = express.Router();
 const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const db = require('../sheets/sheetsClient');
+const mailer = require('../services/mailer');
+
+// ── Onboarding email OTP helpers ─────────────────────────────────────
+// Codes are 6 digits, valid 10 minutes, single-use, attempt-capped at 5,
+// and stored SHA-256 hashed (code + email) — never in plaintext.
+const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
+const EMAIL_OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const EMAIL_OTP_MAX_ATTEMPTS = 5;
+
+function hashOtp(email, code) {
+  return crypto.createHash('sha256').update(`${String(email).toLowerCase()}:${code}`).digest('hex');
+}
 
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '');
@@ -432,12 +445,75 @@ router.get('/config', (req, res) => {
   });
 });
 
+// POST /api/auth/request-access/otp
+// Step 1 of onboarding: email the prospective bakery a 6-digit
+// verification code. Only a verified email may submit a request, so the
+// platform admin's approval queue holds real bakeries only.
+router.post('/request-access/otp', async (req, res) => {
+  const { email } = req.body;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) {
+    return res.status(400).json({ success: false, error: 'A valid email address is required' });
+  }
+  const normalizedEmail = String(email).toLowerCase();
+
+  try {
+    const existing = await db.prisma.tenant.findFirst({
+      where: { email: normalizedEmail }
+    });
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'A bakery with this email already exists or is pending approval.' });
+    }
+
+    // Resend cooldown: at most one live code per minute per email.
+    const latest = await db.prisma.emailOtp.findFirst({
+      where: { email: normalizedEmail },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (latest && Date.now() - new Date(latest.createdAt).getTime() < EMAIL_OTP_RESEND_COOLDOWN_MS) {
+      return res.status(429).json({ success: false, error: 'A code was just sent to this email. Please wait a minute before requesting another.' });
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // A fresh code supersedes every earlier unconsumed code for this email.
+    await db.prisma.emailOtp.updateMany({
+      where: { email: normalizedEmail, consumed: false },
+      data: { consumed: true }
+    });
+    await db.prisma.emailOtp.create({
+      data: {
+        email: normalizedEmail,
+        codeHash: hashOtp(normalizedEmail, code),
+        expiresAt: new Date(Date.now() + EMAIL_OTP_TTL_MS)
+      }
+    });
+
+    const sent = await mailer.sendOtpEmail(normalizedEmail, code);
+    if (!sent.ok) {
+      // The code row stays usable if the send is retried after fixing the
+      // mailer configuration; the response is honest about the failure.
+      if (sent.error === 'not_configured') {
+        return res.status(503).json({ success: false, error: 'Email verification is not configured on this server yet. Please try again later.' });
+      }
+      return res.status(502).json({ success: false, error: 'We could not send the verification email. Please try again.' });
+    }
+
+    res.json({ success: true, message: 'A 6-digit verification code has been sent to your email.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // POST /api/auth/request-access
-// Public self-serve onboarding request
+// Public self-serve onboarding request. Requires a verified email OTP
+// (see /request-access/otp above) — the code is consumed on success.
 router.post('/request-access', async (req, res) => {
-  const { name, email, googleId, phone, password } = req.body;
+  const { name, email, googleId, phone, password, otp } = req.body;
   if (!name || !email || !googleId) {
     return res.status(400).json({ success: false, error: 'Bakery name, owner email, and Google ID are required' });
+  }
+  if (!otp) {
+    return res.status(400).json({ success: false, error: 'Please verify your email first — enter the 6-digit code we sent you.' });
   }
 
   try {
@@ -455,12 +531,35 @@ router.post('/request-access', async (req, res) => {
       return res.status(409).json({ success: false, error: 'A bakery with this email or Google ID already exists or is pending approval.' });
     }
 
+    // Verify the email OTP: latest unconsumed code for this email,
+    // unexpired, within the attempt cap, hash must match. The code is
+    // consumed only when the request is actually created below.
+    const normalizedEmail = String(email).toLowerCase();
+    const otpRow = await db.prisma.emailOtp.findFirst({
+      where: { email: normalizedEmail, consumed: false },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (!otpRow || new Date(otpRow.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ success: false, error: 'Your verification code has expired. Please request a new one.' });
+    }
+    if (otpRow.attempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+      return res.status(400).json({ success: false, error: 'Too many incorrect attempts for this code. Please request a new one.' });
+    }
+    if (hashOtp(normalizedEmail, String(otp)) !== otpRow.codeHash) {
+      await db.prisma.emailOtp.update({
+        where: { id: otpRow.id },
+        data: { attempts: otpRow.attempts + 1 }
+      });
+      return res.status(400).json({ success: false, error: 'Incorrect verification code. Please check the code and try again.' });
+    }
+
     let hashedPassword = null;
     if (password) {
       hashedPassword = await bcrypt.hash(password, 12);
     }
 
-    // Create a pending tenant record
+    // Create a pending tenant record (the plan becomes the 30-day
+    // all-features pilot when the platform admin approves the request)
     const request = await db.prisma.tenant.create({
       data: {
         name,
@@ -469,8 +568,14 @@ router.post('/request-access', async (req, res) => {
         phone: phone || null,
         password: hashedPassword,
         status: 'pending',
-        plan: 'free'
+        plan: 'pilot'
       }
+    });
+
+    // The verification code has done its job — consume it.
+    await db.prisma.emailOtp.update({
+      where: { id: otpRow.id },
+      data: { consumed: true }
     });
 
     res.json({ success: true, message: 'Your onboarding request has been submitted successfully and is awaiting review.' });

@@ -2,6 +2,11 @@ const express = require('express');
 const router = express.Router();
 const db = require('../sheets/sheetsClient');
 const enforceQuota = require('../middleware/quotaEnforcer');
+const mailer = require('../services/mailer');
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 function strip(row) { const { _rowIndex, ...rest } = row; return rest; }
 function emp(req) { return db.actorFromReq(req); }
@@ -198,6 +203,92 @@ router.post('/:id/send-whatsapp', enforceQuota, async (req, res) => {
   } catch (err) {
     console.error('[sales] WhatsApp:', err.message);
     res.status(500).json({ error: err.message, details: err.toString() });
+  }
+});
+
+// POST /api/sales/:id/send-email — email the invoice to the customer.
+// The primary invoice channel since Dec 2026 (see docs/14): one mailer
+// (Resend) also powers onboarding OTPs. Recipient: an explicit email in
+// the body wins; otherwise the customer record's email is used.
+router.post('/:id/send-email', enforceQuota, async (req, res) => {
+  try {
+    const rows = await db.getAll('SalesInvoices');
+    const row = rows.find(r => r.id === req.params.id);
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    const e = emp(req);
+
+    // Demo mode: never send real email from the public demo. Simulate so
+    // the flow can be shown safely, exactly like demo WhatsApp sends.
+    if (req.user?.isDemo) {
+      row.emailSent = true;
+      row.emailSentAt = new Date().toLocaleString('en-IN');
+      row.emailSentBy = e.name;
+      await db.updateRow('SalesInvoices', row._rowIndex, row);
+      await db.addLog('SEND_INVOICE_EMAIL', `${row.invoiceNumber} → customer (demo — simulated, not sent)`, e.name, e.email, 'SalesInvoice', row.id);
+      return res.json({ success: true, demo: true, message: 'Demo mode: invoice email simulated — nothing was actually sent.' });
+    }
+
+    // Resolve the recipient.
+    let to = (req.body?.email || '').trim();
+    if (!to && row.customerId) {
+      const customers = await db.getAll('Customers');
+      const customer = customers.find(c => c.id === row.customerId);
+      if (customer?.email) to = String(customer.email).trim();
+    }
+    if (!to) {
+      return res.status(400).json({ success: false, error: 'no_email', message: 'This customer has no email address on file. Add one to send the invoice by email.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      return res.status(400).json({ success: false, error: 'That email address does not look valid.' });
+    }
+
+    // The bakery's own name heads the email (the tenant record), not the
+    // platform's.
+    const tenant = await db.prisma.tenant.findUnique({ where: { id: row.tenantId } });
+    const bakeryName = tenant?.name || process.env.BUSINESS_NAME || 'BakeFlow';
+
+    const items = Array.isArray(row.items) ? row.items : [];
+    const itemRowsHtml = items.map(i =>
+      `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${escHtml(i.name)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:center">${escHtml(i.qty)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">₹${(Number(i.qty) * Number(i.unitPrice)).toFixed(2)}</td></tr>`
+    ).join('');
+    const itemLinesText = items.map(i => `- ${i.name} x ${i.qty} — Rs.${(Number(i.qty) * Number(i.unitPrice)).toFixed(2)}`).join('\n');
+
+    const subject = `Invoice ${row.invoiceNumber} from ${bakeryName}`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#2b2118">
+      <h2 style="margin:0 0 4px">${escHtml(bakeryName)}</h2>
+      <p style="margin:0 0 16px;color:#6b5d4f">Invoice <strong>${escHtml(row.invoiceNumber)}</strong> · ${escHtml(row.date)}</p>
+      <p>Hello ${escHtml(String(row.customerName || '').split(' ')[0])}, thank you for your order. Here is your invoice:</p>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0">
+        <tr><th style="text-align:left;padding:6px 8px;border-bottom:2px solid #e5d5bd">Item</th><th style="padding:6px 8px;border-bottom:2px solid #e5d5bd">Qty</th><th style="text-align:right;padding:6px 8px;border-bottom:2px solid #e5d5bd">Amount</th></tr>
+        ${itemRowsHtml}
+      </table>
+      <p style="margin:4px 0">Subtotal: ₹${Number(row.subtotal).toFixed(2)}</p>
+      ${Number(row.gstAmt) > 0 ? `<p style="margin:4px 0">GST (${row.gstPct}%): ₹${Number(row.gstAmt).toFixed(2)}</p>` : ''}
+      ${Number(row.discountAmt) > 0 ? `<p style="margin:4px 0">Discount: − ₹${Number(row.discountAmt).toFixed(2)}</p>` : ''}
+      <p style="margin:8px 0;font-size:18px"><strong>Total: ₹${Number(row.totalAmount).toFixed(2)}</strong></p>
+      <p style="margin:4px 0;color:#6b5d4f">Payment method: ${escHtml(row.paymentMethod || 'Cash')}</p>
+      ${row.notes ? `<p style="margin:4px 0;color:#6b5d4f">Note: ${escHtml(row.notes)}</p>` : ''}
+      <p style="margin:16px 0 0;color:#6b5d4f">We hope you love it!<br>— ${escHtml(bakeryName)} (via BakeFlow)</p>
+    </div>`;
+    const text = `${bakeryName}\nInvoice ${row.invoiceNumber} · ${row.date}\n\nHello ${String(row.customerName || '').split(' ')[0]}, thank you for your order.\n\nItems:\n${itemLinesText}\n\nSubtotal: Rs.${Number(row.subtotal).toFixed(2)}${Number(row.gstAmt) > 0 ? `\nGST (${row.gstPct}%): Rs.${Number(row.gstAmt).toFixed(2)}` : ''}${Number(row.discountAmt) > 0 ? `\nDiscount: - Rs.${Number(row.discountAmt).toFixed(2)}` : ''}\nTotal: Rs.${Number(row.totalAmount).toFixed(2)}\nPayment method: ${row.paymentMethod || 'Cash'}\n\n— ${bakeryName} (via BakeFlow)`;
+
+    const sent = await mailer.sendEmail({ to, subject, html, text });
+    if (!sent.ok) {
+      if (sent.error === 'not_configured') {
+        return res.status(503).json({ success: false, error: 'Email sending is not configured on this server yet. Please ask your BakeFlow administrator to enable it.' });
+      }
+      return res.status(502).json({ success: false, error: 'The invoice email could not be sent. Please try again.' });
+    }
+
+    row.emailSent = true;
+    row.emailSentAt = new Date().toLocaleString('en-IN');
+    row.emailSentBy = e.name;
+    await db.updateRow('SalesInvoices', row._rowIndex, row);
+    await db.addLog('SEND_INVOICE_EMAIL', `${row.invoiceNumber} → ${to}`, e.name, e.email, 'SalesInvoice', row.id);
+    res.json({ success: true, to });
+  } catch (err) {
+    console.error('[sales] Email:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 

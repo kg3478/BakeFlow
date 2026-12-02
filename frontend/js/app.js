@@ -3837,6 +3837,83 @@ async function sendSaleWhatsApp() {
   } catch(e) { showToast('WhatsApp failed: ' + e.message + ' (Invoice was saved and stock updated.)' + stockNote, true); }
 }
 
+// Create + save the invoice, then email it (the primary channel).
+// Mirrors sendSaleWhatsApp: stock handling is identical, only the
+// delivery differs.
+async function sendSaleEmail() {
+  if (!currentSaleCustomer) { showToast('Please select a customer first', true); return; }
+  if (currentSaleItems.length === 0) { showToast('Please add at least one item', true); return; }
+  let email = (currentSaleCustomer.email || '').trim();
+  if (!email) {
+    email = (window.prompt('This customer has no email on file. Enter their email to send the invoice (it will be saved to their record):', '') || '').trim();
+    if (!email) { showToast('Invoice not emailed — no email address given. You can send it later from All Invoices.', true); return; }
+    try { await API.updateCustomer(currentSaleCustomer.id, { ...currentSaleCustomer, email }); currentSaleCustomer.email = email; }
+    catch (e) { console.warn('[Invoice Email] Could not save customer email:', e.message); }
+  }
+  showToast('Saving invoice…');
+  const saleId = await doSaveSale();
+  if (!saleId) return;
+  const dep = await depleteInventoryForSaleItems(currentSaleItems);
+  if (dep && dep.depletedCount > 0) {
+    try { await API.deductInventory(saleId); } catch (e) { console.warn('[Depletion] Could not mark invoice as deducted:', e.message); }
+  }
+  const stockNote = (dep && dep.unmatched && dep.unmatched.length)
+    ? ` Stock not adjusted for ${dep.unmatched.join(', ')} — no saved recipe with that name.`
+    : '';
+  try {
+    await API.sendSaleEmail(saleId, email);
+    salesInvoices = await API.getSales();
+    showToast('✅ Invoice emailed & stock updated!' + stockNote, !!stockNote);
+  } catch(e) { showToast('Email failed: ' + e.message + ' (Invoice was saved and stock updated.)' + stockNote, true); }
+}
+
+// ── Plan-choice wall ────────────────────────────────────────────────
+// Shown when the server reports PLAN_EXPIRED (pilot finished or a
+// subscription lapsed). The tenant's data is untouched; choosing a plan
+// restores full access. Prices/features come from GET /api/plans — the
+// same single plans config the server enforces with.
+async function showPlanWall(info) {
+  const wall = document.getElementById('plan-wall');
+  if (!wall) return;
+  wall.style.display = 'flex';
+  const cardsEl = document.getElementById('plan-wall-cards');
+  const noteEl = document.getElementById('plan-wall-note');
+  if (noteEl) {
+    noteEl.textContent = info && info.plan === 'pilot'
+      ? 'Your 30-day free pilot has ended. Your bakery data is completely safe — pick a plan to pick up right where you left off.'
+      : 'Your plan period has ended. Your bakery data is completely safe — renew to pick up right where you left off.';
+  }
+  if (!cardsEl || cardsEl.dataset.loaded) return;
+  try {
+    const data = await API.getPlans();
+    const paid = (data.plans || []).filter(p => p.id === 'tier2' || p.id === 'tier3');
+    cardsEl.innerHTML = paid.map(p => `
+      <div style="flex:1;min-width:240px;background:var(--bo-card,#fff);border:1px solid var(--bo-border,#e5d5bd);border-radius:12px;padding:20px;">
+        <h3 style="margin:0 0 6px;">${esc(p.name)}</h3>
+        <p style="margin:0 0 4px;">
+          ${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}
+          <span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span>
+          <span style="color:var(--bo-muted);">/month</span>
+        </p>
+        ${p.anchorPrice ? `<p style="margin:0 0 12px;color:#2e7d32;font-weight:600;">Launch pricing — save ₹${(p.anchorPrice - p.price).toLocaleString('en-IN')}/month</p>` : ''}
+        <ul style="margin:0 0 16px;padding-left:18px;">
+          ${p.features.map(f => `<li style="margin:4px 0;">${esc(f)}</li>`).join('')}
+        </ul>
+        <button class="btn btn-gold" style="width:100%;" onclick="planWallChoose('${p.id}')">Choose ${esc(p.name)}</button>
+      </div>`).join('');
+    cardsEl.dataset.loaded = '1';
+  } catch (e) {
+    cardsEl.innerHTML = '<p style="color:var(--bo-muted);">Could not load plans right now. Please refresh the page.</p>';
+  }
+}
+
+function planWallChoose(planId) {
+  // Online checkout (Razorpay subscriptions) is the next build; until it
+  // lands, choosing a plan records the intent in the UI only. The wall
+  // stays honest: no fake payment step.
+  showToast('Online payment opens shortly — your data is safe and nothing is deleted. The BakeFlow team will help you continue on ' + (planId === 'tier3' ? 'Live Bakery' : 'Core') + ' right away.', true);
+}
+
 async function saveSaleInvoice() {
   if (!currentSaleCustomer) { showToast('Please select a customer first', true); return; }
   if (currentSaleItems.length === 0) { showToast('Please add at least one item', true); return; }
@@ -4135,7 +4212,7 @@ function renderInvoiceList() {
   });
 
   if (list.length === 0) {
-    body.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--bo-muted);">No matching invoices found. <span style="cursor:pointer;color:var(--bo-gold-dark);" onclick="navigate('sales')">Create one →</span></td></tr>`;
+    body.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--bo-muted);">No matching invoices found. <span style="cursor:pointer;color:var(--bo-gold-dark);" onclick="navigate('sales')">Create one →</span></td></tr>`;
     return;
   }
   body.innerHTML = list.map(inv => {
@@ -4150,7 +4227,9 @@ function renderInvoiceList() {
       <td style="font-size:12px;">${inv.createdBy || '—'}</td>
       <td style="font-size:12px;color:var(--bo-muted);">${inv.date || ''}</td>
       <td>${inv.whatsappSent ? '<span class="badge badge-green">✅ Sent</span>' : '<span class="badge badge-rose">✗ No</span>'}</td>
+      <td>${inv.emailSent ? '<span class="badge badge-green">✅ Sent</span>' : '<span class="badge badge-rose">✗ No</span>'}</td>
       <td style="display:flex;gap:4px;">
+        ${!inv.emailSent ? `<button class="btn btn-sm" onclick="resendInvoiceEmail('${inv.id}')" title="Send by Email"><i class="ti ti-mail"></i></button>` : ''}
         ${!inv.whatsappSent ? `<button class="btn btn-sm" onclick="resendWhatsApp('${inv.id}')" title="Send WhatsApp"><i class="ti ti-brand-whatsapp"></i></button>` : ''}
         <button class="btn btn-sm btn-danger" onclick="deleteSaleEntry('${inv.id}')"><i class="ti ti-trash"></i></button>
       </td>
@@ -4166,6 +4245,32 @@ async function resendWhatsApp(id) {
     renderInvoiceList();
     showToast('✅ WhatsApp sent!');
   } catch(e) { showToast('WhatsApp failed: ' + e.message, true); }
+}
+
+// Email is the primary invoice channel. If the customer has no email on
+// file, ask for one and save it to their record so the address book
+// fills itself as invoices are sent.
+async function resendInvoiceEmail(id) {
+  const inv = salesInvoices.find(i => i.id === id);
+  let email = '';
+  const customer = (typeof customersDB !== 'undefined' && inv && inv.customerId)
+    ? customersDB.find(c => c.id === inv.customerId) : null;
+  if (customer && customer.email) email = customer.email;
+  if (!email) {
+    email = (window.prompt('This customer has no email on file. Enter their email to send the invoice (it will be saved to their record):', '') || '').trim();
+    if (!email) return;
+    if (customer) {
+      try { await API.updateCustomer(customer.id, { ...customer, email }); customer.email = email; }
+      catch (e) { console.warn('[Invoice Email] Could not save customer email:', e.message); }
+    }
+  }
+  showToast('Sending invoice email…');
+  try {
+    await API.sendSaleEmail(id, email);
+    salesInvoices = await API.getSales();
+    renderInvoiceList();
+    showToast('✅ Invoice emailed!');
+  } catch(e) { showToast('Email failed: ' + e.message, true); }
 }
 
 async function deleteSaleEntry(id) {

@@ -126,6 +126,15 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// ── Public plan catalogue ────────────────────────────────────
+// Prices and quotas come from the single plans config. Public on
+// purpose: the signup page and the plan-choice wall (shown to a tenant
+// whose plan period has ended, whose API access is gated) both read it.
+app.get('/api/plans', (req, res) => {
+  const { publicPlans } = require('./config/plans');
+  res.json({ success: true, plans: publicPlans() });
+});
+
 // ── Gemini AI Status / Diagnostic Endpoint ───────────────────
 // Platform-admin only: this endpoint reports on the server's Gemini key
 // configuration and must never be reachable anonymously.

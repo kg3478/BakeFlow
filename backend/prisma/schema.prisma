@@ -15,6 +15,7 @@ model Tenant {
   password  String?   // Temporarily stores hashed password for onboarding requests
   status    String   @default("active") // active | suspended | pending
   plan      String   @default("free")
+  planExpiresAt DateTime? // End of the current plan period (pilot or subscription). Null = no expiry enforced (grandfathered tenants).
   createdAt DateTime @default(now())
 
   users          User[]
@@ -191,6 +192,9 @@ model SalesInvoice {
   whatsappSent        Boolean   @default(false)
   whatsappSentAt      String?
   whatsappSentBy      String?
+  emailSent           Boolean   @default(false)
+  emailSentAt         String?
+  emailSentBy         String?
   deleted             Boolean   @default(false)
   deletedAt           Float?
   tenant              Tenant    @relation(fields: [tenantId], references: [id])
@@ -218,4 +222,20 @@ model UserSession {
   userAgent   String?   // browser/device info
   user        User      @relation(fields: [userId], references: [id])
   tenant      Tenant    @relation(fields: [tenantId], references: [id])
+}
+
+// ── Email OTP (onboarding verification) ──────────────────────
+// One row per issued code. Codes are stored SHA-256 hashed, never in
+// plaintext; a code is single-use (consumed), attempt-capped and
+// expires 10 minutes after issue. Platform-level (pre-tenant) model.
+model EmailOtp {
+  id        String   @id @default(uuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
 }

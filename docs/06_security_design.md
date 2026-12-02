@@ -96,8 +96,11 @@ router.use(requireRole(['admin', 'owner'])); // Applied to /api/team, /api/expor
 ### Suspended Tenants
 Auth middleware checks `tenant.status === 'suspended'` on **every authenticated request** (not just login). A suspended bakery is locked out in real-time — no stale JWT sessions are valid.
 
-### Free Beta Enforcement
-Auth middleware checks if `tenant.plan === 'free'` and the tenant was created more than 2 months ago. If so, the request is rejected with a 403 error explaining the trial period has ended.
+### Plan-Period Enforcement
+Auth middleware checks the tenant's `planExpiresAt` on every authenticated request. When a plan period end is recorded and has passed (an expired 30-day pilot, or a subscription that was not renewed), the request is rejected with `403` and code `PLAN_EXPIRED`, and the frontend shows the plan-choice wall. Tenants with `planExpiresAt = null` — every tenant onboarded before the Dec 2026 tier model — are never gated. (This replaced the old 60-day Free Beta rule, which keyed off `createdAt`.)
+
+### Onboarding Email Verification
+Self-serve onboarding requires an email OTP before a request can be submitted: 6-digit codes, 10-minute expiry, 5 attempts, 1-minute resend cooldown, stored SHA-256 hashed (code + email) and consumed on use — the approval queue therefore holds verified bakeries only.
 
 ### Pending Approval
 Tenants in `status: 'pending'` (self-serve onboarding requests) cannot authenticate. They await platform admin approval.

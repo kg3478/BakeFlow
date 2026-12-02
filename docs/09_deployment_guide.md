@@ -93,6 +93,16 @@ npm run build
 npm run prisma:studio
 ```
 
+> **Production schema changes — order matters.** Render's build only runs
+> `prisma generate`; it does not push the schema. When a release changes
+> `schema.prisma`, first run `npx prisma db push` from the Mac (its
+> `backend/.env` points at the production Neon database) and only then
+> `git push` the code. Schema first, code second: BakeFlow schema changes
+> are additive (new nullable columns, new tables), so the running old code
+> is unaffected by the new schema, while new code against an old schema
+> would fail. (Build 2, Dec 2026 — Tenant.planExpiresAt, SalesInvoice
+> email fields, EmailOtp — was deployed exactly this way.)
+
 ### Initial Admin Setup
 After running `npx prisma db push`:
 1. Navigate to `http://localhost:3000/admin` 
