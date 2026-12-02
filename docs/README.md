@@ -22,6 +22,7 @@
 | 11 | [File Structure](./11_file_structure.md) | Complete project directory tree with file descriptions |
 | 12 | [Testing and Quality](./12_testing_and_quality.md) | Test scripts, manual checklist, known issues, future improvements |
 | 13 | [User Journey Maps](./13_user_journey.md) | Persona-driven step-by-step user journeys for Owner, Employee, and Customer |
+| 14 | [Product Tiers & Roadmap](./14_product_tiers_and_roadmap.md) | The two product tiers (Home Baker / Live Bakery), Ready Stock design, WhatsApp production fix, Razorpay payments, build order |
 
 ---
 

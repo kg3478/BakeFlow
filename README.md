@@ -190,6 +190,7 @@ BakeFlow/
 │   ├── 11_file_structure.md
 │   ├── 12_testing_and_quality.md
 │   ├── 13_user_journey.md
+│   ├── 14_product_tiers_and_roadmap.md
 │   ├── images/                # High-resolution architectural & flow diagram graphics
 │   └── README.md              # Documentation index and visual gallery
 ├── DEPLOYMENT_CHECKLIST.md
@@ -218,6 +219,7 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**11. File Structure**](./docs/11_file_structure.md) | Codebase Tree | Exhaustive file-by-file directory reference |
 | [**12. Testing & Quality**](./docs/12_testing_and_quality.md) | Testing & Reliability | Manual checklists, self-healing audits, test scripts |
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |
+| [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The two product tiers, Ready Stock design, WhatsApp production fix, Razorpay payments, committed build order |
 
 Check out the [Documentation Index & Visual Gallery](./docs/README.md) for full details and visual diagrams.
 

@@ -306,8 +306,7 @@
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label class="form-label">Batch Size</label><input type="number" id="calc-batch" value="1" min="1" oninput="recalculate()"></div>
-            <div class="form-group"><label class="form-label">Servings per Batch</label><input type="number" id="calc-servings" value="8" min="1" oninput="recalculate()"></div>
+            <div class="form-group"><label class="form-label">How many pieces does this batch make?</label><input type="number" id="calc-batch" value="1" min="1" oninput="recalculate()"><div style="font-size:11px;color:var(--bo-muted);margin-top:3px;">1 for a single cake · 12 for a tray of cupcakes</div></div>
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label required">Output Weight / Size <span style="font-size:11px;color:var(--bo-muted);">(resultant product)</span></label><input type="number" id="calc-output-weight" placeholder="e.g. 500" min="0" step="0.1" oninput="recalculate()"></div>
@@ -523,6 +522,7 @@
           <div class="cost-row"><span class="cost-label">Miscellaneous</span><span class="cost-val">₹<span id="r-misc">0.00</span></span></div>
           <!-- Grand Total -->
           <div class="cost-row total" style="margin-top:6px;"><span>Total Cost Price</span><span class="cost-val">₹<span id="r-cost">0.00</span></span></div>
+          <div class="cost-row"><span class="cost-label" style="font-size:12px;">Serves how many people? <span style="color:var(--bo-muted);">(for per-slice cost)</span></span><span><input type="number" id="calc-servings" value="8" min="1" oninput="recalculate()" style="width:58px;text-align:right;font-size:12px;padding:2px 6px;border:1px solid rgba(120,90,40,0.35);border-radius:6px;background:transparent;color:inherit;"></span></div>
           <div class="cost-row"><span class="cost-label" style="font-size:12px;">Per Serving</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-per-serving">0.00</span></span></div>
           <div class="cost-row" id="per-piece-row" style="display:none;"><span class="cost-label" style="font-size:12px;">Per Piece Cost</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-per-piece">0.00</span></span></div>
           <div class="cost-row"><span class="cost-label" style="font-size:12px;">Break-even Price</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-breakeven">0.00</span></span></div>

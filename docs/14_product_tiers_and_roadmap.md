@@ -1,0 +1,94 @@
+# BakeFlow ERP — Product Tiers & Roadmap
+
+> **Decision record — 3 December 2026 (final model).** BakeFlow is sold in three pricing tiers. The free tier is a genuine pilot: **every feature is unlocked for one month**, so a bakery discovers from real use what it actually needs — then it either stops, or subscribes to the tier that fits. One engine underneath; depth is a dial, never a different product.
+
+---
+
+## The Three Tiers (pricing)
+
+| | **Tier 1 — Free Pilot** | **Tier 2 — Core** (paid) | **Tier 3 — Live Bakery** (paid) |
+|---|---|---|---|
+| **Price** | **₹1 validation payment** for 1 month | **₹999/month** (launch pricing, shown struck through from ₹2,999) | **₹1,999/month** (launch pricing, shown struck through from ₹4,999) |
+| **Features** | **ALL features — Tier 2 + Tier 3** | The complete current product | Tier 2 + Ready Stock and the Tier 3 rings |
+| **Purpose** | Pilot-test the ERP with zero risk and learn what you need | For made-to-order / home bakeries | For bakeries with a counter and ready-to-sell stock |
+| **After the term** | Must choose Tier 2 or Tier 3, or stop using BakeFlow | Renews via Razorpay subscription | Renews via Razorpay subscription |
+
+**Why the pilot includes everything:** a home baker cannot know on day 1 whether live finished-goods stock is worth paying for. After a month of actually using it — cutting cakes into pastries, watching expiry dates — the Tier 2 vs Tier 3 choice makes itself. The pilot is the sales pitch.
+
+### Pilot mechanics
+- **30 days** from approval, replacing the earlier 60-day free-beta rule. No bakeries are onboarded yet, so nothing in production is disturbed by the change.
+- Full feature access and top-level usage quotas during the pilot (AI scans at the highest plan's limits).
+- On expiry, access stops at a **plan-choice screen** (the bakery's data is retained; subscribing reactivates it instantly). No silent downgrade — the owner chooses.
+- The old platform-wide cap of 5 free bakeries was a beta safety valve; under a public pilot model it would block the 6th pilot signup. **Owner decision (3 Dec 2026): LIFTED** — it is removed in the tier-engine build.
+- The pilot clock starts at **admin approval** of the bakery (owner-confirmed trigger).
+- Subscriptions are billed through **Razorpay into the platform owner's account** (see below); plan state is driven by Razorpay webhooks, not by hand.
+- Prices live in **one plans config** on the server (name, price, struck-through anchor price, features, quotas) that every screen reads — pricing is never hard-coded in two places.
+
+### Onboarding verification (added 3 Dec 2026)
+Onboarding runs three gates, in order, before a human spends a minute on a signup:
+1. **Email OTP** — the bakery's signup email is verified with a **6-digit email OTP**. OTP rules follow the platform's existing OTP precedent, done stricter: 6 digits, 10-minute expiry, **stored hashed**, attempt-capped, resend-cooled-down, covered by the auth rate limiter. The mailer is **Resend** with the `bakeflow.in` domain verified (SPF/DKIM records on GoDaddy DNS), sender `verify@bakeflow.in`, key configured by env (`RESEND_API_KEY`).
+2. **₹1 Razorpay validation payment** — a real ₹1 charge (owner's decision: "to validate everything"). It proves the bakery's payment method works, exercises the entire billing pipeline (checkout → webhook → plan state) before the pilot starts, and creates the bakery's Razorpay customer record, so upgrading to a paid subscription later is a standard authorization against an existing customer. It is disclosed to the bakery as a ₹1 validation payment. (Technical honesty: a one-off ₹1 payment validates the method and the pipeline; it does not by itself create an auto-debit mandate — the paid subscription is authorized at conversion, as Razorpay Subscriptions requires.)
+3. **Admin approval** — only verified + validated requests reach the queue, and **approval starts the 30-day pilot clock**.
+
+**Credential handling (owner's standing rule):** no key, secret or password is ever given to the assistant — not in chat, not on a secure card. The owner enters every credential himself, directly into the target system (Render environment variables, provider dashboards), following written steps. The codebase only ever reads them from env.
+
+---
+
+## Feature Sets
+
+### Tier 2 — Core (the complete current product, live today)
+Ingredient & packaging inventory with low-stock alerts · cost calculator (Simple hands-on minutes + Advanced active-time labour, overhead allocation, true margin & food-cost %) · product catalog · custom orders · GST invoices with email delivery · AI supplier-invoice scanning (pack-size aware) · CRM with self-healing stats · team accounts & sessions · audit log with named, role-stamped actors · reports · CSV exports · public API + website widget · platform admin console · one-click public demo.
+
+**Tier 1 improvement already built (3 Dec 2026):** the calculator now speaks plain words — "Batch Size" is **"How many pieces does this batch make?"** and servings moved into the cost breakdown as **"Serves how many people?"** above the per-serving cost. Labels and layout only; no formula or data changed.
+
+### Tier 3 — Live Bakery (next build)
+Everything in Tier 2, plus:
+
+**Ready Stock — finished-goods inventory (Phase 1, designed)**
+- **Batch-based stock**: every production creates a batch with **quantity, production date, and an expiry date** from the product's shelf-life default (pastries 2 days, cakes 3–4, breads 1–2, cookies 15; overridable per batch). Shelf life makes a single stock number meaningless — batches are the honest unit.
+- **FEFO depletion** — invoices draw from the earliest-expiring batch first.
+- **Cut / convert** — 1 whole cake → 6 pastries in one action; cost inherited proportionally; the new batch's expiry is the *earlier* of the source batch's remaining life and the target's shelf life — cutting never resets the clock.
+- **Expiry states** on the Ready Stock board — fresh / expiring soon / expired; expired units unsellable; one-tap **Write Off** records wastage with its cost value.
+- **Opt-in per product** (made-to-order items carry no stock); **overselling warns, never blocks**; **ingredients deplete at production, finished goods at sale**; every invoice line traceable to its batch and production date; a saved costing can be **"Marked as Produced"** to create the batch with its real cost.
+
+**Not in the launch builds (owner's correction, 3 Dec 2026): collecting payments from a bakery's customers.** No payment-link-on-invoice feature and no per-bakery Razorpay integration in the core programme — for now, Razorpay exists in this plan for exactly one purpose: **selling BakeFlow itself to bakeries** — the ₹1 validation payment and Tier 2 / Tier 3 subscriptions, all into the owner's own Razorpay account (registered under BakeFlow and his name). Invoices keep their existing in-app payment-status handling. The customer-payments idea is a good one, though — the owner has placed it in the **Phase 2 Collections ring** (below), to be built when bakeries ask for it.
+
+**Later rings (Phase 2):** **Collections** — a payment link on each invoice via the bakery's *own* Razorpay account (their revenue, their KYC), a webhook flips the invoice to Paid, pending/part-paid states give dues tracking with email reminders · supplier directory + per-supplier price history + reorder lists · production planning (tomorrow's bake list, recipe scaling, sub-recipes) · attendance & payroll (Labour Settings already holds every salary) · production-vs-sales-vs-wastage reports · expense ledger + GST-ready sales export.
+
+**Deliberately out of scope (decided 3 Dec 2026):** a restaurant / bakery-café tier (tables, reservations, dine-in POS) — a separate product category, dropped as too large an ask. Multi-outlet stock is also out.
+
+---
+
+## Razorpay Subscription Billing (platform)
+
+How bakeries pay for Tier 2 / Tier 3:
+- Checkout happens on a **Razorpay-hosted page** (card/UPI data never touches BakeFlow).
+- The subscription amount lands in the **platform owner's Razorpay account**; a **webhook** activates, renews or lapses the tenant's plan automatically.
+- The admin console shows each tenant's plan, pilot days remaining, and subscription status.
+- **Owner inputs:** the owner **has an activated Razorpay account in his own name, under BakeFlow** (confirmed 3 Dec 2026). Before the billing build goes live he will, himself, following written steps: add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` to the Render environment (test keys first, live keys before the first real bakery), register the webhook URL in the Razorpay dashboard, verify `bakeflow.in` in Resend (DNS records at GoDaddy) and add `RESEND_API_KEY` to Render. Prices are set (see the tier table) and remain editable in the one plans config.
+
+---
+
+## Customer messaging — email (3 Dec 2026)
+
+**Owner decision: invoice sending runs on email.** One mailer (Resend, `bakeflow.in` verified) powers both the onboarding OTP and invoice email — a single mailer module, no duplicated sending logic. The invoice gains `emailSent / emailSentAt / emailSentBy` tracking alongside its existing send tracking; the customer record already carries an optional `email`, and the send flow asks for one (and saves it) when missing. In the demo, invoice emails are simulated, never actually sent. Invoices remain printable/PDF-shareable as before.
+
+---
+
+## Demo — one demo, feature views
+
+The public demo gains a **view dropdown** ("View BakeFlow as: Home Baker / Live Bakery") switching between seeded personas. The Live Bakery persona is seeded with the reference scenario — **2 pineapple cakes produced today (dated batches, shelf life set), 1 cut into 6 pastries** — so a prospect can be walked through production → cut → two invoices → expiry board in about ninety seconds, and can feel the Tier 3 difference the free pilot would give them for a month.
+
+---
+
+## Build Order (committed)
+
+**Sequencing decision (owner, 3 Dec 2026): launch scope first, foundations ring-ready.** Everything below is built in this order; every launch build keeps the data and structure the Phase 2 rings will need (write-offs recorded with cost, scan history keeping supplier + rates, salaries already in Labour Settings), so no ring ever forces a rebuild. The rings follow afterwards, in the order real customers ask.
+
+1. ✅ Calculator plain-words simplification — built & tested 3 Dec 2026.
+2. Tier & subscription engine — 30-day all-features pilot from approval, plan-choice wall on expiry (with the launch pricing display), plan model rework, 5-bakery cap removed, admin plan controls, and **email-OTP verification in onboarding**.
+3. Ready Stock Phase 1 (Tier 3 core) + the Live Bakery demo persona.
+4. Razorpay subscription billing (needs owner's Razorpay keys + prices).
+5. Phase 2 rings, in the order real customers ask.
+
+**Open items owned by Kartik (all do-it-himself, steps provided):** Razorpay env keys + webhook registration on Render/Razorpay · Resend account + `bakeflow.in` DNS verification + `RESEND_API_KEY` on Render.
