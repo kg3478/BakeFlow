@@ -29,6 +29,12 @@ const path    = require('path');
 const db      = require('./sheets/sheetsClient');
 
 const app  = express();
+// Render (and most PaaS hosts) front the service with a proxy, so the socket
+// peer is the proxy — not the visitor. Trusting the first proxy hop makes
+// req.ip the real client IP from X-Forwarded-For. Without this, the auth
+// rate limiter below keys every visitor into ONE shared bucket (the proxy's
+// address), so 20 sign-in attempts from anywhere lock out everyone.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 
 // ── Security: CORS ────────────────────────────────────────────
