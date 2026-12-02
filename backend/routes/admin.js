@@ -185,8 +185,7 @@ router.post('/tenants', async (req, res) => {
           ],
           workingDays: 26,
           workingHours: 8,
-          productiveTimePct: 75,
-          dailyEffortPoints: 10
+          productiveTimePct: 75
         }
       }
     });
@@ -426,8 +425,7 @@ router.put('/tenants/:id/approve', async (req, res) => {
           ],
           workingDays: 26,
           workingHours: 8,
-          productiveTimePct: 75,
-          dailyEffortPoints: 10
+          productiveTimePct: 75
         }
       }
     });

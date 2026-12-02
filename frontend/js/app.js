@@ -2128,7 +2128,7 @@ function toggleLabourMethod() {
   if (method === 'simple') {
     if (simpleSec) simpleSec.classList.remove('hidden');
     if (advancedSec) advancedSec.classList.add('hidden');
-    if (hoursLabel) hoursLabel.textContent = 'Effort Points';
+    if (hoursLabel) hoursLabel.textContent = 'Hands-on time';
   } else {
     if (simpleSec) simpleSec.classList.add('hidden');
     if (advancedSec) advancedSec.classList.remove('hidden');
