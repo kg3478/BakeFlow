@@ -1560,8 +1560,15 @@ function showAddProduct() {
     </div>`);
 }
 
+var _savingCatalogProduct = false;
 async function saveNewCatalogProduct(e) {
   e.preventDefault();
+  // In-flight guard: on a slow connection the save gives no instant feedback,
+  // so a second click (or a double-fired submit) used to create duplicates.
+  if (_savingCatalogProduct) return;
+  _savingCatalogProduct = true;
+  var submitBtn = document.querySelector('#add-prod-form button[type="submit"]');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Adding…'; }
   var name  = document.getElementById('new-prod-name').value;
   var cat   = document.getElementById('new-prod-cat').value;
   var emoji = document.getElementById('new-prod-emoji').value;
@@ -1570,11 +1577,16 @@ async function saveNewCatalogProduct(e) {
   try {
     var saved = await API.addProduct({ name, cat, emoji, cost, sell });
     catalogProducts.push(saved);
-    renderProductCatalog();
-    renderDashboardTable();
+    // Feedback first: close + toast must never be blocked by a render error.
     closeModalBtn();
     showToast('Product added to catalog!');
-  } catch (err) { showToast('Failed to add product!', true); }
+    try { renderProductCatalog(); renderDashboardTable(); } catch (renderErr) { /* list refreshes on next navigation */ }
+  } catch (err) {
+    showToast('Failed to add product!', true);
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Add Product to Catalog'; }
+  } finally {
+    _savingCatalogProduct = false;
+  }
 }
 
 // ── Autocomplete search ───────────────────────────────────────

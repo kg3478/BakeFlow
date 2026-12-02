@@ -310,58 +310,63 @@ class SheetsClient {
     }
   }
 
-  // Seed demo tenant with sample data so the Try Demo experience is rich
+  // Seed demo tenant with sample data so the Try Demo experience is rich.
+  // Every row is UPSERTED by its fixed demo-* id and each item is isolated in
+  // its own try/catch. This matters: seed ids are global primary keys, so a
+  // stray demo-* row left under another tenant (e.g. by an old data-layer bug)
+  // makes a plain create() throw a unique-constraint error — and with a single
+  // shared try/catch that one bad row used to abort the ENTIRE seed, leaving
+  // the freshly reset demo tenant completely empty. Upserts adopt stray rows
+  // back into the demo tenant, and a failure on one item can no longer take
+  // the rest of the seed down with it.
   async _seedDemoTenant(demoTenantId) {
     try {
-      const ingCount = await this.prisma.ingredient.count({ where: { tenantId: demoTenantId } });
-      if (ingCount === 0) {
-        console.log('  📋 Seeding demo ingredients...');
-        for (const item of DEFAULT_INGREDIENTS) {
-          const history = [{ date: item.updated || new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
-          await this.prisma.ingredient.create({
-            data: {
-              id: `demo-${item.id}`,
-              tenantId: demoTenantId,
-              name: item.name, cat: item.cat, unit: item.unit,
-              rate: item.rate, updated: item.updated,
-              rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0
-            }
-          });
-        }
+      console.log('  📋 Seeding demo ingredients...');
+      for (const item of DEFAULT_INGREDIENTS) {
+        const history = [{ date: item.updated || new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
+        const data = {
+          id: `demo-${item.id}`,
+          tenantId: demoTenantId,
+          name: item.name, cat: item.cat, unit: item.unit,
+          rate: item.rate, updated: item.updated,
+          rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.ingredient.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Demo Seed] ingredient', data.id, 'failed:', e.message); }
       }
 
-      const packCount = await this.prisma.packaging.count({ where: { tenantId: demoTenantId } });
-      if (packCount === 0) {
-        console.log('  📦 Seeding demo packaging...');
-        for (const item of DEFAULT_PACKAGING) {
-          const history = [{ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
-          await this.prisma.packaging.create({
-            data: {
-              id: `demo-${item.id}`,
-              tenantId: demoTenantId,
-              name: item.name, type: item.type, size: item.size,
-              rate: item.rate, vendor: item.vendor,
-              rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0
-            }
-          });
-        }
+      console.log('  📦 Seeding demo packaging...');
+      for (const item of DEFAULT_PACKAGING) {
+        const history = [{ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
+        const data = {
+          id: `demo-${item.id}`,
+          tenantId: demoTenantId,
+          name: item.name, type: item.type, size: item.size,
+          rate: item.rate, vendor: item.vendor,
+          rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.packaging.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Demo Seed] packaging', data.id, 'failed:', e.message); }
       }
 
-      const prodCount = await this.prisma.product.count({ where: { tenantId: demoTenantId } });
-      if (prodCount === 0) {
-        console.log('  🛒 Seeding demo products...');
-        for (const item of DEFAULT_PRODUCTS) {
-          await this.prisma.product.create({
-            data: {
-              id: `demo-${item.id}`,
-              tenantId: demoTenantId,
-              name: item.name, cat: item.cat, emoji: item.emoji,
-              cost: item.cost, sell: item.sell, margin: item.margin
-            }
-          });
-        }
+      console.log('  🛒 Seeding demo products...');
+      for (const item of DEFAULT_PRODUCTS) {
+        const data = {
+          id: `demo-${item.id}`,
+          tenantId: demoTenantId,
+          name: item.name, cat: item.cat, emoji: item.emoji,
+          cost: item.cost, sell: item.sell, margin: item.margin,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.product.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Demo Seed] product', data.id, 'failed:', e.message); }
       }
 
+      // Settings use a (key, tenantId) compound key, so they can never collide
+      // across tenants — create-if-missing is safe and preserves any values a
+      // demo visitor has saved when the server restarts.
       const setHasLabour = await this.prisma.setting.findUnique({
         where: { key_tenantId: { key: 'labour', tenantId: demoTenantId } }
       });
@@ -386,7 +391,9 @@ class SheetsClient {
           { id: 'demo-cust-3', name: 'Ananya Gupta', phone: '9998877665', email: 'ananya@example.com', city: 'Delhi', address: '7, Civil Lines, Delhi', notes: 'Allergic to nuts', totalOrders: 8, totalValue: 6900, lastOrderDate: today, createdAt: today },
         ];
         for (const c of demoCustomers) {
-          await this.prisma.customer.create({ data: { ...c, tenantId: demoTenantId } });
+          const data = { ...c, tenantId: demoTenantId, deleted: false, deletedAt: null };
+          try { await this.prisma.customer.upsert({ where: { id: data.id }, create: data, update: data }); }
+          catch (e) { console.warn('  [Demo Seed] customer', data.id, 'failed:', e.message); }
         }
       }
 
@@ -394,8 +401,8 @@ class SheetsClient {
       const saleCount = await this.prisma.salesInvoice.count({ where: { tenantId: demoTenantId } });
       if (saleCount === 0) {
         const today = new Date().toLocaleDateString('en-IN');
-        await this.prisma.salesInvoice.create({
-          data: {
+        const demoSales = [
+          {
             id: 'demo-sale-1', tenantId: demoTenantId,
             invoiceNumber: 'INV-9001',
             customerId: 'demo-cust-1',
@@ -405,11 +412,9 @@ class SheetsClient {
             paymentMethod: 'UPI', notes: 'Anniversary cake', date: today,
             timestamp: Date.now() - 86400000,
             createdBy: 'Demo User', createdByEmail: 'demo@bakeflow.app',
-            inventoryDeducted: false, whatsappSent: false
-          }
-        });
-        await this.prisma.salesInvoice.create({
-          data: {
+            inventoryDeducted: false, whatsappSent: false, deleted: false, deletedAt: null
+          },
+          {
             id: 'demo-sale-2', tenantId: demoTenantId,
             invoiceNumber: 'INV-9002',
             customerId: 'demo-cust-3',
@@ -419,17 +424,21 @@ class SheetsClient {
             paymentMethod: 'Cash', notes: '', date: today,
             timestamp: Date.now() - 43200000,
             createdBy: 'Demo User', createdByEmail: 'demo@bakeflow.app',
-            inventoryDeducted: false, whatsappSent: false
+            inventoryDeducted: false, whatsappSent: false, deleted: false, deletedAt: null
           }
-        });
+        ];
+        for (const s of demoSales) {
+          try { await this.prisma.salesInvoice.upsert({ where: { id: s.id }, create: s, update: s }); }
+          catch (e) { console.warn('  [Demo Seed] salesInvoice', s.id, 'failed:', e.message); }
+        }
       }
 
       // Seed sample orders
       const orderCount = await this.prisma.order.count({ where: { tenantId: demoTenantId } });
       if (orderCount === 0) {
         const today = new Date().toLocaleDateString('en-IN');
-        await this.prisma.order.create({
-          data: {
+        const demoOrders = [
+          {
             id: 'demo-order-1',
             tenantId: demoTenantId,
             name: 'Belgian Truffle Birthday Cake (1kg)',
@@ -443,11 +452,10 @@ class SheetsClient {
               date: today,
               timestamp: Date.now() - 3600000 * 2,
               summary: { totalCost: 460, sellingPrice: 950, profitPct: 51.6 }
-            }
-          }
-        });
-        await this.prisma.order.create({
-          data: {
+            },
+            deleted: false, deletedAt: null
+          },
+          {
             id: 'demo-order-2',
             tenantId: demoTenantId,
             name: 'Lotus Biscoff Cheesecake (500g)',
@@ -461,25 +469,31 @@ class SheetsClient {
               date: today,
               timestamp: Date.now() - 3600000 * 6,
               summary: { totalCost: 380, sellingPrice: 750, profitPct: 49.3 }
-            }
+            },
+            deleted: false, deletedAt: null
           }
-        });
+        ];
+        for (const o of demoOrders) {
+          try { await this.prisma.order.upsert({ where: { id: o.id }, create: o, update: o }); }
+          catch (e) { console.warn('  [Demo Seed] order', o.id, 'failed:', e.message); }
+        }
       }
 
       // Seed sample staff member
       const userCount = await this.prisma.user.count({ where: { tenantId: demoTenantId } });
       if (userCount === 0) {
-        await this.prisma.user.create({
-          data: {
-            id: 'demo-user-1',
-            tenantId: demoTenantId,
-            name: 'Chef Rahul',
-            username: 'chef_rahul',
-            role: 'employee',
-            authMethod: 'password',
-            active: true
-          }
-        });
+        const data = {
+          id: 'demo-user-1',
+          tenantId: demoTenantId,
+          name: 'Chef Rahul',
+          username: 'chef_rahul',
+          role: 'employee',
+          authMethod: 'password',
+          active: true,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.user.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Demo Seed] user', data.id, 'failed:', e.message); }
       }
 
       console.log('  ✅ Demo tenant seeded.');
