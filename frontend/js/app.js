@@ -590,7 +590,7 @@ function renderProductCatalog() {
       <div class="pc-name">${p.name}${isDeleted?'<span class="deleted-tag"> Deleted</span>':''}</div>
       <div class="pc-cat">${p.cat}</div>
       <div class="pc-price">Cost: ₹${p.cost} → Sell: ₹${p.sell}</div>
-      <div class="pc-margin">Markup: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${p.sell-p.cost}</span></div>
+      <div class="pc-margin">Markup: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${Math.round((p.sell - p.cost) * 100) / 100}</span></div>
       <div style="display:flex;gap:6px;margin-top:10px;">
         ${isDeleted
           ? `<button class="btn btn-sm btn-success-solid" style="flex:1;justify-content:center;" onclick="restoreCatalogProduct(${realIdx})"><i class="ti ti-restore"></i> Restore</button>
