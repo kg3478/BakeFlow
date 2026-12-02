@@ -192,6 +192,7 @@ BakeFlow/
 │   ├── 13_user_journey.md
 │   ├── 14_product_tiers_and_roadmap.md
 │   ├── 15_ready_stock.md
+│   ├── 16_billing_and_payments.md
 │   ├── images/                # High-resolution architectural & flow diagram graphics
 │   └── README.md              # Documentation index and visual gallery
 ├── FUTURE_ENHANCEMENTS_ROADMAP.md
@@ -219,9 +220,10 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**11. File Structure**](./docs/11_file_structure.md) | Codebase Tree | Exhaustive file-by-file directory reference |
 | [**12. Testing & Quality**](./docs/12_testing_and_quality.md) | Testing & Reliability | Manual checklists, self-healing audits, test scripts |
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |
-| [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The three pricing tiers, Ready Stock design, email messaging, Razorpay subscription billing, committed build order |
+| [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The three pricing tiers, Ready Stock design, email messaging, Razorpay billing, committed build order |
 | [**15. Ready Stock**](./docs/15_ready_stock.md) | Tier 3 | Finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns |
-| [**Future Enhancements Roadmap**](./FUTURE_ENHANCEMENTS_ROADMAP.md) | Product Strategy | Everything still left to work on: Razorpay billing (Build 4), Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
+| [**16. Billing & Payments**](./docs/16_billing_and_payments.md) | Razorpay | The ₹1 onboarding gate (no payment, no approval queue), plan checkouts, signature-verified activation, idempotent webhooks, mock-mode safety |
+| [**Future Enhancements Roadmap**](./FUTURE_ENHANCEMENTS_ROADMAP.md) | Product Strategy | Everything still left to work on: auto-debit subscriptions, Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
 
 Check out the [Documentation Index & Visual Gallery](./docs/README.md) for full details and visual diagrams.
 

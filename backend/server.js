@@ -105,6 +105,9 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 // ── Middleware ────────────────────────────────────────────────
+// The Razorpay webhook is mounted BEFORE the JSON parser: its HMAC
+// signature covers the exact raw bytes of the request body.
+app.post('/api/billing/webhook', express.raw({ type: '*/*', limit: '1mb' }), require('./routes/billing').webhookHandler);
 app.use(express.json({ limit: '20mb' })); // 20mb for base64 image uploads
 app.use(express.static(path.join(__dirname, '../frontend')));
 
@@ -240,6 +243,7 @@ app.use('/api/audit',       require('./routes/audit'));
 app.use('/api/customers',   require('./routes/customers'));
 app.use('/api/sales',       require('./routes/sales'));
 app.use('/api/stock',       require('./routes/stock'));
+app.use('/api/billing',     require('./routes/billing').router);
 app.use('/api/invoice',     require('./routes/invoice'));
 app.use('/api/admin',       require('./routes/admin'));
 app.use('/api/team',        require('./routes/team'));

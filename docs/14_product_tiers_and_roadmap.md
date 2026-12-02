@@ -11,7 +11,7 @@
 | **Price** | **₹1 validation payment** for 1 month | **₹999/month** (launch pricing, shown struck through from ₹2,999) | **₹1,999/month** (launch pricing, shown struck through from ₹4,999) |
 | **Features** | **ALL features — Tier 2 + Tier 3** | The complete current product | Tier 2 + Ready Stock and the Tier 3 rings |
 | **Purpose** | Pilot-test the ERP with zero risk and learn what you need | For made-to-order / home bakeries | For bakeries with a counter and ready-to-sell stock |
-| **After the term** | Must choose Tier 2 or Tier 3, or stop using BakeFlow | Renews via Razorpay subscription | Renews via Razorpay subscription |
+| **After the term** | Must choose Tier 2 or Tier 3, or stop using BakeFlow | Renews via Razorpay checkout | Renews via Razorpay checkout |
 
 **Why the pilot includes everything:** a home baker cannot know on day 1 whether live finished-goods stock is worth paying for. After a month of actually using it — cutting cakes into pastries, watching expiry dates — the Tier 2 vs Tier 3 choice makes itself. The pilot is the sales pitch.
 
@@ -23,13 +23,13 @@
 - On expiry, access stops at a **plan-choice screen** (the bakery's data is retained; subscribing reactivates it instantly). No silent downgrade — the owner chooses.
 - The old platform-wide cap of 5 free bakeries was a beta safety valve; under a public pilot model it would block the 6th pilot signup. **Owner decision (3 Dec 2026): LIFTED** — it is removed in the tier-engine build.
 - The pilot clock starts at **admin approval** of the bakery (owner-confirmed trigger).
-- Subscriptions are billed through **Razorpay into the platform owner's account** (see below); plan state is driven by Razorpay webhooks, not by hand.
+- Plans are billed through **Razorpay into the platform owner's account** (see below); plan state is driven by signature-verified payments and webhooks, not by hand.
 - Prices live in **one plans config** on the server (name, price, struck-through anchor price, features, quotas) that every screen reads — pricing is never hard-coded in two places.
 
 ### Onboarding verification (added 3 Dec 2026)
 Onboarding runs three gates, in order, before a human spends a minute on a signup:
 1. **Email OTP** — the bakery's signup email is verified with a **6-digit email OTP**. OTP rules follow the platform's existing OTP precedent, done stricter: 6 digits, 10-minute expiry, **stored hashed**, attempt-capped, resend-cooled-down, covered by the auth rate limiter. The mailer is **Resend** with the `bakeflow.in` domain verified (SPF/DKIM records on GoDaddy DNS), sender `verify@bakeflow.in`, key configured by env (`RESEND_API_KEY`).
-2. **₹1 Razorpay validation payment** — a real ₹1 charge (owner's decision: "to validate everything"). It proves the bakery's payment method works, exercises the entire billing pipeline (checkout → webhook → plan state) before the pilot starts, and creates the bakery's Razorpay customer record, so upgrading to a paid subscription later is a standard authorization against an existing customer. It is disclosed to the bakery as a ₹1 validation payment. (Technical honesty: a one-off ₹1 payment validates the method and the pipeline; it does not by itself create an auto-debit mandate — the paid subscription is authorized at conversion, as Razorpay Subscriptions requires.)
+2. **₹1 Razorpay validation payment** — a real ₹1 charge (owner's decision: "to validate everything"). It proves the bakery's payment method works and exercises the entire billing pipeline (checkout → webhook → plan state) before the pilot starts. It is disclosed to the bakery as a ₹1 validation payment. (Technical honesty: a one-off ₹1 payment validates the method and the pipeline; it does not by itself create an auto-debit mandate — each paid period is authorized at its own checkout, until the auto-debit follow-on in the roadmap.)
 3. **Admin approval** — only verified + validated requests reach the queue, and **approval starts the 30-day pilot clock**.
 
 **Credential handling (owner's standing rule):** no key, secret or password is ever given to the assistant — not in chat, not on a secure card. The owner enters every credential himself, directly into the target system (Render environment variables, provider dashboards), following written steps. The codebase only ever reads them from env.
@@ -69,13 +69,15 @@ Everything in Tier 2, plus:
 
 ---
 
-## Razorpay Subscription Billing (platform)
+## Razorpay Billing (platform) — built 3 Dec 2026 (Build 4; full detail in docs/16)
 
-How bakeries pay for Tier 2 / Tier 3:
-- Checkout happens on a **Razorpay-hosted page** (card/UPI data never touches BakeFlow).
-- The subscription amount lands in the **platform owner's Razorpay account**; a **webhook** activates, renews or lapses the tenant's plan automatically.
-- The admin console shows each tenant's plan, pilot days remaining, and subscription status.
-- **Owner inputs:** the owner **has an activated Razorpay account in his own name, under BakeFlow** (confirmed 3 Dec 2026). He has, himself, already added the **live** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to the Render environment (confirmed 3 Dec 2026 — the values in Render are the actual live keys; there are no test keys). Still to come at the billing build: `RAZORPAY_WEBHOOK_SECRET` and registering the webhook URL in the Razorpay dashboard, following written steps. Consequence for testing: billing is developed and tested locally in dry-run/mock mode only — the live keys are never exercised until a real ₹1 validation payment. The billing code will also detect live-vs-test from the Key ID's own prefix (`rzp_live_` / `rzp_test_`) rather than trusting a label. Resend is done: `bakeflow.in` verified (DNS records at GoDaddy) and `RESEND_API_KEY` added to Render. Prices are set (see the tier table) and remain editable in the one plans config.
+How bakeries pay — the ₹1 validation and Tier 2 / Tier 3 alike:
+- Checkout happens on **Razorpay's hosted checkout** (card/UPI data never touches BakeFlow); the amount lands in the **platform owner's Razorpay account**.
+- **The gate is absolute:** a self-serve request reaches the admin approval queue only with a **paid** ₹1 validation order behind it — verified email (OTP + signed token) → ₹1 payment → submission. Unpaid requests are refused with `402 PAYMENT_REQUIRED` and create nothing.
+- A plan activates only on a **signature-verified** payment (checkout verify, or the HMAC-verified webhook); application is **idempotent**, and purchases **stack** — 30 days added to the current period end, pilot remainder included.
+- Billing v1 is **checkout-based** (each period is a fresh checkout from the plan wall; lapse is automatic via `planExpiresAt`). **Auto-debit via Razorpay Subscriptions** (mandates) is the recorded follow-on in the root roadmap — it needs Razorpay-side plan objects and a live mandate test with the owner present.
+- The admin console shows each tenant's plan and period state; `GET /api/billing/status` exposes plan, days remaining and payment history to the bakery.
+- **Owner inputs:** the owner **has an activated Razorpay account in his own name, under BakeFlow** (confirmed 3 Dec 2026) and added the **live** `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` to Render himself. Remaining after the Build 4 deploy: register the webhook in the Razorpay dashboard (`https://bakeflow.in/api/billing/webhook`; events `payment.captured`, `order.paid`, `payment.failed`) and add `RAZORPAY_WEBHOOK_SECRET` to Render. Billing was developed and tested locally in mock mode only — the live keys are never exercised from the test rig; the first live charge is a real ₹1 validation. Mode is detected from the Key ID's own prefix (`rzp_live_` / `rzp_test_`), never from a label. Resend is done: `bakeflow.in` verified (DNS records at GoDaddy) and `RESEND_API_KEY` added to Render. Prices live only in the one plans config.
 
 ---
 
@@ -96,9 +98,9 @@ The public demo offers **both tiers on the login page** — two Try Demo buttons
 **Sequencing decision (owner, 3 Dec 2026): launch scope first, foundations ring-ready.** Everything below is built in this order; every launch build keeps the data and structure the Phase 2 rings will need (write-offs recorded with cost, scan history keeping supplier + rates, salaries already in Labour Settings), so no ring ever forces a rebuild. The rings follow afterwards, in the order real customers ask.
 
 1. ✅ Calculator plain-words simplification — built & tested 3 Dec 2026.
-2. ✅ Tier & subscription engine — built & tested 3 Dec 2026 (204 local checks green, incl. a new 32-check tier suite): 30-day all-features pilot from approval, plan-choice wall on expiry (with the launch pricing display), plan model rework, 5-bakery cap removed, admin plan controls (incl. the owner free-mode override), **email-OTP verification in onboarding**, and invoice sending by email. The ₹1 validation step joins at Build 4 with the rest of Razorpay billing.
+2. ✅ Tier & subscription engine — built & tested 3 Dec 2026 (204 local checks green, incl. a new 32-check tier suite): 30-day all-features pilot from approval, plan-choice wall on expiry (with the launch pricing display), plan model rework, 5-bakery cap removed, admin plan controls (incl. the owner free-mode override), **email-OTP verification in onboarding**, and invoice sending by email. (The ₹1 validation step joined at Build 4 — item 4 below.)
 3. ✅ Ready Stock Phase 1 (Tier 3 core) + the Live Bakery demo persona — built & tested 3 Dec 2026 (248 local checks green, incl. the new 34-check stock suite): batch stock with FEFO depletion and per-line batch trace on invoices, cut/convert, expiry states + write-off with cost, retail register, returns (retail restocks, food writes off), the Tier 3 gate for Core tenants, and the two-view demo (Home Bakery / Live Bakery) with the pineapple scenario seeded. Full detail in docs/15.
-4. Razorpay subscription billing (needs owner's Razorpay keys + prices).
+4. ✅ Razorpay billing — built & tested 3 Dec 2026 (282 local checks green, incl. the new 25-check billing suite): the ₹1 validation gate (no paid payment, no admin-queue entry — replay-proof), plan-wall checkout for Tier 2 / Tier 3 with signature-verified activation, HMAC-verified idempotent webhooks, fair renewal stacking, mock mode that hard-refuses in production. Full detail in docs/16. Remaining owner steps: `npx prisma db push` + deploy, then webhook registration + `RAZORPAY_WEBHOOK_SECRET` (steps in docs/16), then the first real ₹1 signup test.
 5. Phase 2 rings, in the order real customers ask.
 
-**Open items owned by Kartik (all do-it-himself, steps provided):** Razorpay env keys + webhook registration on Render/Razorpay · Resend account + `bakeflow.in` DNS verification + `RESEND_API_KEY` on Render.
+**Open items owned by Kartik (all do-it-himself, steps provided):** Razorpay webhook registration + `RAZORPAY_WEBHOOK_SECRET` on Render · first real ₹1 validation signup (his own payment method) · Resend account + `bakeflow.in` DNS verification + `RESEND_API_KEY` on Render (done).

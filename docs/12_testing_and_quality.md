@@ -7,8 +7,9 @@ The legacy in-repo test scripts (`test-admin.js`, `test-integration.js`, `test-i
 | Suite | Scope | Latest result (Dec 2026) |
 |-------|-------|--------------------------|
 | Demo journey simulation | Demo login, seed integrity, CRUD across all modules, WhatsApp simulation | 31/31 |
-| Onboarding simulation | Admin onboard/approve, email-OTP gate, settings seeds, tenant lifecycle, pilot-expiry gate + grandfathering | 35/35 |
+| Onboarding simulation | Admin onboard/approve, email-OTP + ₹1 payment gate, settings seeds, tenant lifecycle, pilot-expiry gate + grandfathering | 39/39 |
 | Tier engine suite | Plans catalogue, 5-bakery cap removal, admin plan controls incl. owner free mode, OTP cooldown/expiry, invoice email (real + demo-simulated) | 32/32 |
+| Billing suite | Key-mode derivation + payment-signature HMAC, the signup payment gate (unpaid never reaches the admin queue, replay refused), subscription checkout → plan applied, renewal stacking, webhook HMAC + idempotent application, demo refused | 25/25 |
 | Edge-case simulation | Quotas, trial expiry, suspension, validation errors | 22/22 |
 | Audit suite | Actor attribution ("Name (Role)"), coverage across routes, audit page rendering | 30/30 |
 | Logic + DOM suites | Calculator maths (both labour methods, overheads, conversions), UI rendering incl. XSS payloads | 46/46 |
@@ -16,7 +17,7 @@ The legacy in-repo test scripts (`test-admin.js`, `test-integration.js`, `test-i
 | Live functional suite | Full API journey against bakeflow.in (demo tenant, self-cleaning) | 57/57 |
 | Live attack battery | Default-password attempts, forged/expired/alg-none tokens, CORS reflection, admin access with a demo token, scan upload abuse | 24/24 blocked |
 
-Local total: **253 automated checks, 0 failures** (including the 39-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, returns-net customer lifetime totals, tier gate — and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo.
+Local total: **282 automated checks, 0 failures** (including the 39-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, returns-net customer lifetime totals, tier gate — the 25-check billing suite, and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo. The billing suite runs entirely in mock mode: the owner's live Razorpay keys are never exercised from the test rig.
 
 ---
 

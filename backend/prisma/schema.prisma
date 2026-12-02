@@ -31,6 +31,7 @@ model Tenant {
   sessions       UserSession[]
   stockBatches   StockBatch[]
   saleReturns    SaleReturn[]
+  billingOrders  BillingOrder[]
 }
 
 model User {
@@ -287,13 +288,42 @@ model UserSession {
 // plaintext; a code is single-use (consumed), attempt-capped and
 // expires 10 minutes after issue. Platform-level (pre-tenant) model.
 model EmailOtp {
-  id        String   @id @default(uuid())
-  email     String
-  codeHash  String
-  expiresAt DateTime
-  attempts  Int      @default(0)
-  consumed  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id         String    @id @default(uuid())
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumed   Boolean   @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([email])
+}
+
+// Every rupee the platform takes runs through one BillingOrder: the ₹1
+// pilot-validation payment at onboarding (purpose 'pilot_validation',
+// tenantId set when the request is submitted) and plan purchases /
+// renewals (purpose 'subscription'). Amounts are in paise. An order is
+// 'created' until a signature-verified payment (checkout verify or
+// webhook) marks it 'paid' — applyPaidOrder() is idempotent, so a
+// payment reported twice is applied once.
+model BillingOrder {
+  id                String    @id @default(uuid())
+  tenantId          String?
+  email             String
+  purpose           String
+  planId            String?
+  amount            Int
+  currency          String    @default("INR")
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  status            String    @default("created")
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([email])
+  @@index([tenantId])
+  @@index([razorpayOrderId])
 }

@@ -11,13 +11,13 @@
 
 ---
 
-## 1. Next build — Razorpay subscription billing (Build 4)
+## 1. Next refinement — auto-debit subscriptions (Razorpay Subscriptions)
 
-The tier engine, email-OTP onboarding and Ready Stock are live; billing is the one launch piece left. Full design in `docs/14_product_tiers_and_roadmap.md`.
+Billing v1 is live (Build 4, 3 Dec 2026 — see `docs/16_billing_and_payments.md`): the ₹1 validation gate, plan-wall checkouts, signature-verified activation, idempotent webhooks. What v1 deliberately does **not** do is auto-debit: each period is a fresh checkout, so a bakery that forgets to renew lapses at period end.
 
-- Bakeries buy Tier 2 / Tier 3 on a Razorpay-hosted checkout; the ₹1 validation payment at onboarding runs through the same pipeline.
-- Webhooks (HMAC-verified, idempotent) activate, renew or lapse each tenant's plan automatically; the admin console shows plan, pilot days remaining and subscription status per bakery.
-- The owner's Razorpay account is activated (registered under BakeFlow and his name) and the **live** keys are already in Render — billing derives live-vs-test from the Key ID prefix, never from a label. Remaining owner step when the endpoint exists: register the webhook URL + events and add `RAZORPAY_WEBHOOK_SECRET` in Render.
+- Move Tier 2 / Tier 3 to **Razorpay Subscriptions** (mandate-based auto-debit: UPI AutoPay / card standing instructions), with the checkout-order flow kept as the fallback for a failed mandate.
+- *Why deferred:* it needs plan objects created in the owner's Razorpay account and a first live mandate authorised with the owner present — it cannot be verified end-to-end from the test rig, and v1 already makes every payment real, verified and automatic in effect.
+- *Trigger:* the first paying bakeries renewing — or the first lapse of a bakery that meant to stay.
 
 ## 2. Phase 2 rings — build in the order real customers ask
 

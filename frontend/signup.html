@@ -184,9 +184,19 @@
         <button type="button" class="btn" id="otp-send-btn" style="width:auto;padding:10px 16px;" onclick="sendOtp()">Send code</button>
       </div>
       <p id="otp-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;">We will email a 6-digit code to your owner email above.</p>
+      <button type="button" class="btn" id="otp-verify-btn" style="margin-top:8px;" onclick="verifyOtp()" disabled>Verify code</button>
     </div>
 
-    <button class="btn" onclick="submitRequest()">Submit Access Request</button>
+    <!-- Step 3: the ₹1 validation payment. Only a PAID request reaches
+         the approval queue — the submit below is unreachable until the
+         payment completes. -->
+    <div class="form-group" id="pay-block" style="display:none;">
+      <label class="form-label">Step 3: ₹1 validation payment</label>
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;">A one-time ₹1 payment confirms a real bakery and a working payment method. Your 30-day free pilot — every feature unlocked — starts when your request is approved.</p>
+      <button type="button" class="btn" id="pay-btn" onclick="payAndSubmit()">Pay ₹1 &amp; Submit Request</button>
+      <p id="pay-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></p>
+    </div>
+
     <div id="response-msg" class="msg"></div>
 
     <p style="margin-top:20px;font-size:12px;color:var(--text-muted);">
@@ -197,6 +207,8 @@
   <script>
     let googleId = '';
     let email = '';
+    let otpToken = '';
+    let paymentOrderId = '';
 
     // Fetch config for Google client ID. The Google script loads async
     // and the config fetch can fail transiently (e.g. a rate-limit
@@ -260,9 +272,10 @@
         });
         const data = await res.json();
         if (res.ok) {
-          statusEl.textContent = 'Code sent — check your inbox (valid for 10 minutes). Enter it above, then submit your request.';
+          statusEl.textContent = 'Code sent — check your inbox (valid for 10 minutes). Enter it above and verify.';
           statusEl.style.color = 'var(--success)';
           document.getElementById('otp-code').disabled = false;
+          document.getElementById('otp-verify-btn').disabled = false;
           document.getElementById('otp-code').focus();
           btn.textContent = 'Resend code';
         } else {
@@ -278,10 +291,62 @@
       btn.disabled = false;
     }
 
-    async function submitRequest() {
+    async function verifyOtp() {
+      const statusEl = document.getElementById('otp-status');
+      const btn = document.getElementById('otp-verify-btn');
+      const otp = document.getElementById('otp-code').value.trim();
+      if (!otp) {
+        statusEl.textContent = 'Enter the 6-digit code we emailed you.';
+        statusEl.style.color = 'var(--danger)';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Verifying…';
+      try {
+        const res = await fetch('/api/auth/request-access/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, otp })
+        });
+        const data = await res.json();
+        if (res.ok && data.otpToken) {
+          otpToken = data.otpToken;
+          statusEl.textContent = 'Email verified ✓ — one last step below.';
+          statusEl.style.color = 'var(--success)';
+          document.getElementById('otp-code').disabled = true;
+          document.getElementById('otp-send-btn').disabled = true;
+          btn.style.display = 'none';
+          document.getElementById('pay-block').style.display = 'block';
+        } else {
+          statusEl.textContent = data.error || 'Verification failed. Please try again.';
+          statusEl.style.color = 'var(--danger)';
+          btn.disabled = false;
+          btn.textContent = 'Verify code';
+        }
+      } catch (err) {
+        statusEl.textContent = 'Network error: ' + err.message;
+        statusEl.style.color = 'var(--danger)';
+        btn.disabled = false;
+        btn.textContent = 'Verify code';
+      }
+    }
+
+    function loadRazorpayCheckout() {
+      return new Promise((resolve, reject) => {
+        if (window.Razorpay) return resolve();
+        const s = document.createElement('script');
+        s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Could not load the payment window.'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function payAndSubmit() {
       const name = document.getElementById('bakery-name').value.trim();
+      const payStatus = document.getElementById('pay-status');
       const msgEl = document.getElementById('response-msg');
-      
+      const btn = document.getElementById('pay-btn');
       msgEl.style.display = 'none';
       msgEl.className = 'msg';
 
@@ -291,48 +356,118 @@
         msgEl.style.display = 'block';
         return;
       }
-
       if (!name) {
         msgEl.textContent = 'Please enter your bakery name.';
         msgEl.classList.add('error-msg');
         msgEl.style.display = 'block';
         return;
       }
-
-      const otp = document.getElementById('otp-code').value.trim();
-      if (!otp) {
-        msgEl.textContent = 'Please complete Step 2 — enter the 6-digit code we emailed you.';
+      if (!otpToken) {
+        msgEl.textContent = 'Please complete Step 2 — verify your email first.';
         msgEl.classList.add('error-msg');
         msgEl.style.display = 'block';
         return;
       }
 
+      btn.disabled = true;
+      btn.textContent = 'Starting payment…';
+      try {
+        const res = await fetch('/api/auth/request-access/payment-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, otpToken })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not start the payment.');
+        paymentOrderId = data.orderId;
+
+        if (data.mock) {
+          // Test mode (no live payment keys on this server): simulate.
+          payStatus.textContent = 'Test mode — simulating the ₹1 payment…';
+          const mp = await fetch('/api/auth/request-access/mock-pay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ paymentOrderId })
+          });
+          const mpData = await mp.json();
+          if (!mp.ok) throw new Error(mpData.error || 'Simulated payment failed.');
+          await submitRequest();
+          return;
+        }
+
+        await loadRazorpayCheckout();
+        btn.textContent = 'Complete the ₹1 payment…';
+        const rzp = new Razorpay({
+          key: data.keyId,
+          order_id: data.razorpayOrderId,
+          amount: data.amount,
+          currency: data.currency,
+          name: 'BakeFlow',
+          description: 'Pilot validation payment (₹1)',
+          prefill: { email, name },
+          theme: { color: '#3a2317' },
+          handler: async () => { await submitRequest(); },
+          modal: {
+            ondismiss: () => {
+              payStatus.textContent = 'Payment window closed — your request is NOT submitted yet. Pay the ₹1 to submit.';
+              payStatus.style.color = 'var(--danger)';
+              btn.disabled = false;
+              btn.textContent = 'Pay ₹1 & Submit Request';
+            }
+          }
+        });
+        rzp.on('payment.failed', () => {
+          payStatus.textContent = 'The payment failed — no money was taken. Please try again.';
+          payStatus.style.color = 'var(--danger)';
+          btn.disabled = false;
+          btn.textContent = 'Pay ₹1 & Submit Request';
+        });
+        rzp.open();
+      } catch (err) {
+        payStatus.textContent = err.message;
+        payStatus.style.color = 'var(--danger)';
+        btn.disabled = false;
+        btn.textContent = 'Pay ₹1 & Submit Request';
+      }
+    }
+
+    async function submitRequest() {
+      const name = document.getElementById('bakery-name').value.trim();
+      const msgEl = document.getElementById('response-msg');
+      const btn = document.getElementById('pay-btn');
       try {
         const res = await fetch('/api/auth/request-access', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, googleId, otp })
+          body: JSON.stringify({ name, email, googleId, otpToken, paymentOrderId })
         });
         const data = await res.json();
 
         if (res.ok) {
-          msgEl.textContent = data.message || 'Request submitted successfully!';
+          msgEl.textContent = (data.message || 'Request submitted successfully!') + ' Your ₹1 validation payment is complete.';
           msgEl.classList.add('success-msg');
+          document.getElementById('pay-block').style.display = 'none';
           document.getElementById('bakery-name').value = '';
           document.getElementById('owner-email').value = '';
           document.getElementById('owner-google-id').value = '';
           document.getElementById('otp-code').value = '';
           googleId = '';
           email = '';
+          otpToken = '';
+          paymentOrderId = '';
         } else {
           msgEl.textContent = data.error || 'Submission failed.';
           msgEl.classList.add('error-msg');
+          btn.disabled = false;
+          btn.textContent = 'Pay ₹1 & Submit Request';
         }
         msgEl.style.display = 'block';
       } catch (err) {
         msgEl.textContent = 'Network error: ' + err.message;
         msgEl.classList.add('error-msg');
         msgEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Pay ₹1 & Submit Request';
       }
     }
   </script>

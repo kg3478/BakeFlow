@@ -69,14 +69,30 @@ Onboarding step 1: email a 6-digit verification code (Resend). Codes are stored 
 
 ---
 
+### POST /api/auth/request-access/verify-otp
+Onboarding step 2: check the code. On success the code row is marked `verifiedAt` and the response carries a signed `otpToken` (15 minutes) binding the verification to the payment and submission steps. The code is consumed only when the request is created.
+
+**Request:** `{ "email": "owner@gmail.com", "otp": "123456" }`
+**Response:** `{ "success": true, "otpToken": "..." }` · `400` for an incorrect, expired or attempt-capped code.
+
+---
+
+### POST /api/auth/request-access/payment-order
+Onboarding step 3: create the ₹1 validation payment (amount from the plans config). Requires the `otpToken` from step 2. Returns everything the checkout needs; `mock: true` means the server has no payment keys and the payment is simulated (never in production).
+
+**Request:** `{ "email": "owner@gmail.com", "otpToken": "..." }`
+**Response:** `{ "success": true, "orderId": "...", "razorpayOrderId": "...", "amount": 100, "currency": "INR", "keyId": "rzp_live_...", "mock": false }`
+
+---
+
 ### POST /api/auth/request-access
-Public self-serve onboarding form submission. Requires the email OTP from the step above — the code is verified (and consumed) before the pending request is created, so the admin approval queue holds verified bakeries only. New requests are created on the `pilot` plan; approval starts the 30-day pilot (see Platform Admin).
+Onboarding step 4 — the only step that creates a request in the admin approval queue, gated on BOTH the verified-email token AND a completed ₹1 validation payment. An unpaid or replayed payment never reaches the queue. New requests are created on the `pilot` plan; approval starts the 30-day pilot (see Platform Admin).
 
 **Request:**
 ```json
-{ "name": "My Bakery", "email": "owner@gmail.com", "googleId": "...", "phone": "9876543210", "password": "secure123", "otp": "123456" }
+{ "name": "My Bakery", "email": "owner@gmail.com", "googleId": "...", "phone": "9876543210", "password": "secure123", "otpToken": "...", "paymentOrderId": "..." }
 ```
-**Response:** `{ "success": true, "message": "..." }` · `400` for a missing, incorrect or expired code.
+**Response:** `{ "success": true, "message": "..." }` · `402 { code: "PAYMENT_REQUIRED" }` when the payment is missing or incomplete · `400` for an invalid verification · `409` when the bakery or the payment was already used.
 
 ---
 
@@ -416,3 +432,15 @@ Finished-goods batches, the retail register and returns (full design: docs/15). 
 | POST | /stock/returns | `{invoiceId, lines: [{productId? \| name, qty}]}` — retail restocks; food writes off against its original batch; returns the refund total |
 
 Related: `POST /api/sales` depletes stock-tracked lines FEFO at creation, stores `allocations` on each such line, and returns `stock: {lines, shortfalls}` (oversell warns, never blocks). `POST /api/products` accepts `trackStock`, `shelfLifeDays`, `isRetail`, `lowStockAt`; `PATCH /api/products/:id` updates any product field. `POST /api/auth/demo` accepts `{view: 'live'}` for the Tier 3 demo tenant (default `'core'`).
+
+## Billing (/api/billing) — Razorpay
+
+Full design: docs/16. Amounts always come from the plans config (`backend/config/plans.js`), never from the request. An order is applied exactly once, and only through a signature-verified path.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /billing/checkout | `{planId: 'tier2' \| 'tier3'}` → BillingOrder + Razorpay order for the signed-in bakery (demo tenants refused; `mock: true` when the server has no payment keys) |
+| POST | /billing/verify | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` — applies the plan only when the HMAC signature verifies |
+| POST | /billing/mock-pay | Test-rig only (mock mode + non-production): simulates a completed payment; `404` in production |
+| GET | /billing/status | The tenant's plan, expiry, days remaining, billing mode and last 10 orders |
+| POST | /billing/webhook | Razorpay server-to-server events (`payment.captured`, `order.paid`, `payment.failed`); raw-body HMAC verified with `RAZORPAY_WEBHOOK_SECRET`; mounted before the JSON parser and outside JWT auth by design — the signature is the authentication |

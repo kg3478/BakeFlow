@@ -15,6 +15,7 @@ const MODEL_MAPPING = {
   SalesInvoices: 'salesInvoice',
   StockBatches:  'stockBatch',
   SaleReturns:   'saleReturn',
+  BillingOrders: 'billingOrder',
   Staff:         'user'
 };
 
@@ -138,7 +139,7 @@ class SheetsClient {
               return query(args);
             }
 
-            const bypassModels = ['Tenant', 'PlatformAdmin', 'EmailOtp'];
+            const bypassModels = ['Tenant', 'PlatformAdmin', 'EmailOtp', 'BillingOrder'];
             if (bypassModels.includes(model)) {
               return query(args);
             }

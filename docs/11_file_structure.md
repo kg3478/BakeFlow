@@ -12,7 +12,7 @@ BakeFlow/
 ├── docs/                              # 📁 Project Documentation (this folder)
 │   ├── 01_project_overview.md         # Introduction, goals, modules, plans
 │   ├── 02_architecture_and_tech_stack.md  # Tech stack, system architecture
-│   ├── 03_er_diagram.md               # Entity Relationship Diagram (all 16 models)
+│   ├── 03_er_diagram.md               # Entity Relationship Diagram (all 17 models)
 │   ├── 04_block_diagram.md            # System block diagrams + data flows
 │   ├── 05_api_reference.md            # Complete API endpoint reference
 │   ├── 06_security_design.md          # Security architecture and practices
@@ -36,14 +36,15 @@ BakeFlow/
 │   ├── .env.example                   # Template for environment variables
 │   │
 │   ├── prisma/
-│   │   └── schema.prisma              # 🗄️ Database schema (16 models)
+│   │   └── schema.prisma              # 🗄️ Database schema (17 models)
 │   │
 │   ├── config/
 │   │   └── plans.js                   # 💳 THE single source for plans, prices & quotas
 │   │
 │   ├── services/
 │   │   ├── mailer.js                  # ✉️ The one email sender (Resend): OTPs + invoices
-│   │   └── stockEngine.js             # 📦 Ready Stock maths: FEFO, expiry states, shelf-life defaults
+│   │   ├── stockEngine.js             # 📦 Ready Stock maths: FEFO, expiry states, shelf-life defaults
+│   │   └── billing.js                 # 💳 The one place money moves (Razorpay): orders, signature/webhook verification, idempotent plan application
 │   │
 │   ├── middleware/
 │   │   ├── auth.js                    # JWT verification + tenant status + plan-period gate
@@ -59,6 +60,7 @@ BakeFlow/
 │   │   ├── orders.js                  # 📋 Custom orders CRUD
 │   │   ├── sales.js                   # 🧾 GST invoices + email/WhatsApp delivery
 │   │   ├── stock.js                   # 📦 Ready Stock (Tier 3): batches, retail, returns
+│   │   ├── billing.js                 # 💳 Plan checkout + verify + status (webhook mounted in server.js, raw body)
 │   │   ├── invoice.js                 # 🤖 Gemini Vision AI invoice scanner
 │   │   ├── customers.js               # 👥 CRM customer management
 │   │   ├── team.js                    # 👤 Employee management + session log
@@ -114,7 +116,7 @@ The Express application entry point. Responsibilities:
 - Database connection bootstrap
 
 ### backend/prisma/schema.prisma
-The single source of truth for the database schema. Defines all 16 models with their fields, types, relations, and constraints. Managed by Prisma ORM.
+The single source of truth for the database schema. Defines all 17 models with their fields, types, relations, and constraints. Managed by Prisma ORM.
 
 ### backend/sheets/sheetsClient.js
 The Prisma ORM client wrapper with critical features:

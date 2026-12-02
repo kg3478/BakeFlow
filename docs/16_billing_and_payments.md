@@ -1,0 +1,45 @@
+# 16. Billing & Payments (Razorpay)
+
+How money reaches the platform. Built 3 Dec 2026 (Build 4). One service — `backend/services/billing.js` — is the only place payments are created, verified or applied; one table — `BillingOrder` — records every rupee; prices come only from `backend/config/plans.js`.
+
+## What is charged
+
+| Payment | Amount | When | Purpose on the order |
+|---|---|---|---|
+| Pilot validation | ₹1 (100 paise) | Self-serve onboarding, after email verification | `pilot_validation` |
+| Core (Tier 2) | ₹999 / 30 days | Plan-wall purchase or renewal | `subscription` |
+| Live Bakery (Tier 3) | ₹1,999 / 30 days | Plan-wall purchase or renewal | `subscription` |
+
+Billing is **checkout-based**: each purchase is a Razorpay order paid on Razorpay's hosted checkout (card/UPI data never touches BakeFlow). There is no auto-debit mandate in this build — a renewal is a fresh checkout from the plan wall. (Auto-debit via Razorpay Subscriptions is the recorded follow-on in the root roadmap.)
+
+## The onboarding gate — no payment, no queue
+
+Self-serve onboarding is four steps, and only the last one creates anything the admin can see:
+
+1. **Google sign-in** captures the owner identity.
+2. **Email OTP** (`POST /api/auth/request-access/otp` → `verify-otp`) — a verified code marks the EmailOtp row `verifiedAt` and returns a signed 15-minute token binding the verification to the steps after it.
+3. **₹1 payment** (`payment-order` → Razorpay checkout) — creates a `pilot_validation` BillingOrder; the token from step 2 is required to create it.
+4. **Submission** (`POST /api/auth/request-access`) — refuses with `402 PAYMENT_REQUIRED` unless the referenced order exists for that email, is unused, and is **paid**. Only then is the pending tenant created (and the order linked to it, so it can never be replayed).
+
+The platform admin's own direct-onboard path is separate by design — it is the owner creating a bakery by hand, not a self-serve request entering the queue.
+
+## Plan purchase & renewal
+
+- `POST /api/billing/checkout {planId}` (signed-in bakery; demo tenants are refused) creates the order with the amount from the plans config — never from the request.
+- The browser opens Razorpay Checkout; on success it calls `POST /api/billing/verify`. The plan is applied **only** when the signature (`HMAC-SHA256` of `order_id|payment_id`, key secret) verifies.
+- Independently, the **webhook** (`POST /api/billing/webhook`, raw body, HMAC-verified with `RAZORPAY_WEBHOOK_SECRET`) applies `payment.captured` / `order.paid` and records `payment.failed`. If the browser never comes back, the webhook still lands the plan.
+- **Stacking rule:** a purchase adds its 30 days to the tenant's current period end when that is in the future (pilot remainder included) — paid time never overlaps time already held, and early renewals are never shortened.
+- `GET /api/billing/status` returns the plan, expiry, days remaining and the last 10 orders. A `SUBSCRIPTION_PAID` entry is written to the tenant's audit log on application.
+
+## Idempotency & safety
+
+- `applyPaidOrder()` applies a payment exactly once: an order already `paid` is a no-op, so Razorpay's webhook retries and a verify+webhook double-report cannot double-extend a plan.
+- Webhook signatures are compared in constant time over the exact raw bytes (the route is mounted before the JSON parser for this reason).
+- **Mode comes from the key itself**: `rzp_live_` → live, `rzp_test_` → test. No label env var is trusted.
+- **Mock mode** (no keys configured) exists for local development and the test rig: orders are simulated and a `mock-pay` endpoint completes them. Mock mode **hard-refuses in production** (`NODE_ENV=production`): checkout endpoints return `503` and the mock-pay endpoints return `404`, so a misconfigured deploy can never fake a payment.
+
+## Owner setup (one-time, do-it-himself)
+
+1. `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` — already in Render (live keys, added by the owner 3 Dec 2026).
+2. After the billing build is deployed: in the Razorpay dashboard create a webhook → URL `https://bakeflow.in/api/billing/webhook`, events `payment.captured`, `order.paid`, `payment.failed` → put the generated secret in Render as `RAZORPAY_WEBHOOK_SECRET`.
+3. First live proof: a real self-serve signup paying the ₹1 (the first live charge is deliberate, never a test accident — the rig only ever runs mock mode).

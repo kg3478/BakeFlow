@@ -354,6 +354,21 @@ erDiagram
         string createdByEmail
     }
 
+    BILLINGORDER {
+        string id PK
+        string tenantId FK
+        string email
+        string purpose
+        string planId
+        int amount
+        string currency
+        string razorpayOrderId
+        string razorpayPaymentId
+        string status
+        datetime createdAt
+        datetime paidAt
+    }
+
     ORDER {
         string id PK
         string tenantId FK
@@ -457,6 +472,7 @@ erDiagram
     TENANT ||--o{ USERSESSION : "has"
     TENANT ||--o{ STOCKBATCH : "has"
     TENANT ||--o{ SALERETURN : "has"
+    TENANT ||--o{ BILLINGORDER : "pays"
     PRODUCT ||--o{ STOCKBATCH : "stocked as"
     USER ||--o{ USERSESSION : "creates"
     CUSTOMER ||--o{ SALESINVOICE : "referenced by"
@@ -475,4 +491,5 @@ erDiagram
 | Quotas via AuditLog count | No separate counter table needed; naturally self-auditing |
 | Finished goods as batches (StockBatch), not a product stock number | Shelf life differs per production run; FEFO depletion, cut/convert and expiry write-offs all need the batch as the unit. Invoice lines carry their batch allocations as JSON (same pattern as items) |
 | Returns as their own record (SaleReturn); invoice total never mutated | The original invoice stays audit-true; refunds and returned quantities are recorded alongside it |
+| Payments as orders (BillingOrder), applied idempotently | The ₹1 validation exists before any tenant does (tenantId nullable, linked at submission); signature-verified application runs exactly once however many times Razorpay reports it |
 | Self-healing customer stats | Customer.totalOrders/totalValue re-calculated on every GET to fix any historical mismatches — totalValue is net of recorded SaleReturn refunds (the invoice itself is never mutated) |

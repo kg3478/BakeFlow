@@ -34,8 +34,10 @@ Skeptical      Impressed       Optimistic        Anxious
 1. Navigates to `https://bakeflow.in/signup`
 2. Signs in with Google account
 3. Enters bakery name, phone number, and sets a password
-4. Submits the onboarding form (`POST /api/auth/request-access`)
-5. Sees confirmation message: *"Your request has been submitted and is awaiting review"*
+4. Verifies the owner email with the 6-digit code sent to it (`POST /api/auth/request-access/otp` → `verify-otp`)
+5. Pays the ₹1 validation payment on Razorpay's hosted checkout — only a paid request can be submitted, so the approval queue holds real bakeries only
+6. Submits the onboarding form (`POST /api/auth/request-access`)
+7. Sees confirmation message: *"Your request has been submitted and is awaiting review"*
 
 **Pain Points:** Uncertainty about how long approval takes.
 

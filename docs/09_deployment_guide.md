@@ -70,6 +70,9 @@ npm run dev
 | `BUSINESS_PHONE` | Shown in WhatsApp footer | Your bakery contact number |
 | `JWT_EXPIRY` | Token lifetime | Default: "7d" |
 | `GEMINI_MODEL` | Override Gemini model to use | Default: auto-discovered |
+| `RAZORPAY_KEY_ID` | Razorpay billing (₹1 validation + plan checkouts) | The key's own prefix sets the mode (`rzp_live_` / `rzp_test_`) — no label variable is trusted |
+| `RAZORPAY_KEY_SECRET` | Razorpay billing | Server-side only; used for order creation + payment-signature verification |
+| `RAZORPAY_WEBHOOK_SECRET` | Billing webhook verification | From the Razorpay dashboard webhook (URL `https://bakeflow.in/api/billing/webhook`; events `payment.captured`, `order.paid`, `payment.failed`). Without it, webhooks are refused (checkout verify still applies plans) |
 
 ---
 

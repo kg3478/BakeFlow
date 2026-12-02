@@ -236,6 +236,10 @@ const API = {
 
   // ── Plans ─────────────────────────────────────────────────────
   getPlans() { return this._req('/plans'); },
+  billingCheckout(planId) { return this._req('/billing/checkout', { method: 'POST', body: JSON.stringify({ planId }) }); },
+  billingVerify(data) { return this._req('/billing/verify', { method: 'POST', body: JSON.stringify(data) }); },
+  billingMockPay(orderId) { return this._req('/billing/mock-pay', { method: 'POST', body: JSON.stringify({ orderId }) }); },
+  billingStatus() { return this._req('/billing/status'); },
 
   deductInventory(id) {
     return this._req(`/sales/${id}/deduct-inventory`, { method: 'POST' });

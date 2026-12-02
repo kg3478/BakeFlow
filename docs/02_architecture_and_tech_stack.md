@@ -40,6 +40,7 @@
 │                                                                │
 │  Route Layer:                                                  │
 │  ├── /api/auth          → Google OAuth + Employee Login + OTP  │
+│  ├── /api/billing       → Razorpay checkout, verify + webhook  │
 │  ├── /api/ingredients   → Inventory - Ingredients CRUD         │
 │  ├── /api/packaging     → Inventory - Packaging CRUD           │
 │  ├── /api/products      → Product Catalog CRUD                 │

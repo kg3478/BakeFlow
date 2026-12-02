@@ -6,6 +6,8 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const db = require('../sheets/sheetsClient');
 const mailer = require('../services/mailer');
+const billing = require('../services/billing');
+const { PLANS } = require('../config/plans');
 
 // ── Onboarding email OTP helpers ─────────────────────────────────────
 // Codes are 6 digits, valid 10 minutes, single-use, attempt-capped at 5,
@@ -16,6 +18,24 @@ const EMAIL_OTP_MAX_ATTEMPTS = 5;
 
 function hashOtp(email, code) {
   return crypto.createHash('sha256').update(`${String(email).toLowerCase()}:${code}`).digest('hex');
+}
+
+// Once a code verifies, the client carries a short-lived signed token
+// binding that verification to the payment and submission steps, so
+// neither can be reached without a verified email.
+function issueOtpToken(email, otpRowId) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET environment variable is not set');
+  return jwt.sign({ purpose: 'otp_verified', email, otpRowId }, secret, { expiresIn: '15m' });
+}
+
+function readOtpToken(token, email) {
+  try {
+    const decoded = jwt.verify(String(token || ''), process.env.JWT_SECRET || '');
+    if (decoded.purpose !== 'otp_verified') return null;
+    if (String(decoded.email).toLowerCase() !== String(email).toLowerCase()) return null;
+    return decoded;
+  } catch { return null; }
 }
 
 
@@ -514,36 +534,17 @@ router.post('/request-access/otp', async (req, res) => {
   }
 });
 
-// POST /api/auth/request-access
-// Public self-serve onboarding request. Requires a verified email OTP
-// (see /request-access/otp above) — the code is consumed on success.
-router.post('/request-access', async (req, res) => {
-  const { name, email, googleId, phone, password, otp } = req.body;
-  if (!name || !email || !googleId) {
-    return res.status(400).json({ success: false, error: 'Bakery name, owner email, and Google ID are required' });
+// POST /api/auth/request-access/verify-otp
+// Step 2 of onboarding: check the 6-digit code. On success the code is
+// marked verified and the client receives a short-lived signed token
+// binding the verification to the payment + submission steps. The code
+// itself is consumed only when the request is actually created.
+router.post('/request-access/verify-otp', async (req, res) => {
+  const { email, otp } = req.body || {};
+  if (!email || !otp) {
+    return res.status(400).json({ success: false, error: 'Email and the 6-digit code are required.' });
   }
-  if (!otp) {
-    return res.status(400).json({ success: false, error: 'Please verify your email first — enter the 6-digit code we sent you.' });
-  }
-
   try {
-    // Check if tenant already exists
-    const existing = await db.prisma.tenant.findFirst({
-      where: {
-        OR: [
-          { googleId },
-          { email }
-        ]
-      }
-    });
-
-    if (existing) {
-      return res.status(409).json({ success: false, error: 'A bakery with this email or Google ID already exists or is pending approval.' });
-    }
-
-    // Verify the email OTP: latest unconsumed code for this email,
-    // unexpired, within the attempt cap, hash must match. The code is
-    // consumed only when the request is actually created below.
     const normalizedEmail = String(email).toLowerCase();
     const otpRow = await db.prisma.emailOtp.findFirst({
       where: { email: normalizedEmail, consumed: false },
@@ -561,6 +562,138 @@ router.post('/request-access', async (req, res) => {
         data: { attempts: otpRow.attempts + 1 }
       });
       return res.status(400).json({ success: false, error: 'Incorrect verification code. Please check the code and try again.' });
+    }
+    if (!otpRow.verifiedAt) {
+      await db.prisma.emailOtp.update({ where: { id: otpRow.id }, data: { verifiedAt: new Date() } });
+    }
+    res.json({ success: true, otpToken: issueOtpToken(normalizedEmail, otpRow.id), message: 'Email verified.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/auth/request-access/payment-order
+// Step 3 of onboarding: create the ₹1 validation payment (amount from
+// the plans config — never from the request). Requires the verified-
+// email token from step 2. Paying is what earns a place in the admin
+// approval queue: the request itself (step 4) refuses unpaid orders.
+router.post('/request-access/payment-order', async (req, res) => {
+  const { email, otpToken } = req.body || {};
+  if (!email || !otpToken) {
+    return res.status(400).json({ success: false, error: 'Please verify your email first.' });
+  }
+  try {
+    if (billing.isMock() && !billing.mockAllowed()) {
+      return res.status(503).json({ success: false, error: 'Payments are not configured on this server yet. Please try again later.' });
+    }
+    const normalizedEmail = String(email).toLowerCase();
+    const decoded = readOtpToken(otpToken, normalizedEmail);
+    if (!decoded) {
+      return res.status(400).json({ success: false, error: 'Your email verification has expired. Please verify your email again.' });
+    }
+    const otpRow = await db.prisma.emailOtp.findUnique({ where: { id: decoded.otpRowId } });
+    if (!otpRow || otpRow.consumed || !otpRow.verifiedAt) {
+      return res.status(400).json({ success: false, error: 'Your email verification is no longer valid. Please verify your email again.' });
+    }
+    const existing = await db.prisma.tenant.findFirst({ where: { email: normalizedEmail } });
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'A bakery with this email already exists or is pending approval.' });
+    }
+    const { order, keyId, mock } = await billing.createBillingOrder({
+      email: normalizedEmail,
+      purpose: 'pilot_validation',
+      planId: 'pilot',
+      amountRupees: PLANS.pilot.price,
+    });
+    res.json({
+      success: true,
+      orderId: order.id,
+      razorpayOrderId: order.razorpayOrderId,
+      amount: order.amount,
+      currency: order.currency,
+      keyId,
+      mock,
+    });
+  } catch (err) {
+    console.error('[request-access] payment-order:', err.message);
+    res.status(500).json({ success: false, error: 'Could not start the validation payment. Please try again.' });
+  }
+});
+
+// POST /api/auth/request-access/mock-pay
+// Local/test-rig only: simulates the ₹1 payment completing. Hard-404
+// unless billing is in mock mode AND the server is not production.
+router.post('/request-access/mock-pay', async (req, res) => {
+  if (!billing.mockAllowed()) return res.status(404).json({ success: false, error: 'Not found.' });
+  try {
+    const order = await db.prisma.billingOrder.findUnique({ where: { id: (req.body || {}).paymentOrderId || '' } });
+    if (!order || order.purpose !== 'pilot_validation') {
+      return res.status(404).json({ success: false, error: 'Payment order not found.' });
+    }
+    const result = await billing.applyPaidOrder(order, 'pay_mock_' + order.id.slice(0, 8));
+    res.json({ success: true, applied: result.applied });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/auth/request-access
+// Step 4 of onboarding — the ONLY step that creates a request in the
+// admin approval queue, and it is gated on BOTH a verified email
+// (signed token, step 2) AND a completed ₹1 validation payment
+// (step 3). No payment, no queue entry — no exceptions.
+router.post('/request-access', async (req, res) => {
+  const { name, email, googleId, phone, password, otpToken, paymentOrderId } = req.body;
+  if (!name || !email || !googleId) {
+    return res.status(400).json({ success: false, error: 'Bakery name, owner email, and Google ID are required' });
+  }
+  if (!otpToken) {
+    return res.status(400).json({ success: false, error: 'Please verify your email first — enter the 6-digit code we sent you.' });
+  }
+  if (!paymentOrderId) {
+    return res.status(402).json({ success: false, code: 'PAYMENT_REQUIRED', error: 'Please complete the ₹1 validation payment before submitting your request.' });
+  }
+
+  try {
+    // Check if tenant already exists
+    const existing = await db.prisma.tenant.findFirst({
+      where: {
+        OR: [
+          { googleId },
+          { email }
+        ]
+      }
+    });
+
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'A bakery with this email or Google ID already exists or is pending approval.' });
+    }
+
+    const normalizedEmail = String(email).toLowerCase();
+
+    // Gate 1 — verified email: the signed token must be live and the
+    // code row behind it verified and unconsumed.
+    const decoded = readOtpToken(otpToken, normalizedEmail);
+    if (!decoded) {
+      return res.status(400).json({ success: false, error: 'Your email verification has expired. Please verify your email again.' });
+    }
+    const otpRow = await db.prisma.emailOtp.findUnique({ where: { id: decoded.otpRowId } });
+    if (!otpRow || otpRow.consumed || !otpRow.verifiedAt) {
+      return res.status(400).json({ success: false, error: 'Your email verification is no longer valid. Please verify your email again.' });
+    }
+
+    // Gate 2 — paid ₹1 validation: the order must exist for this
+    // email, be unused, and be PAID. Anything else never reaches the
+    // admin approval queue.
+    const payOrder = await db.prisma.billingOrder.findUnique({ where: { id: paymentOrderId } });
+    if (!payOrder || payOrder.purpose !== 'pilot_validation' || payOrder.email !== normalizedEmail) {
+      return res.status(400).json({ success: false, error: 'Validation payment not found for this email. Please complete the ₹1 payment first.' });
+    }
+    if (payOrder.tenantId) {
+      return res.status(409).json({ success: false, error: 'This validation payment has already been used for an onboarding request.' });
+    }
+    if (payOrder.status !== 'paid') {
+      return res.status(402).json({ success: false, code: 'PAYMENT_REQUIRED', error: 'Your ₹1 validation payment has not completed yet. Please finish the payment, then submit.' });
     }
 
     let hashedPassword = null;
@@ -586,6 +719,13 @@ router.post('/request-access', async (req, res) => {
     await db.prisma.emailOtp.update({
       where: { id: otpRow.id },
       data: { consumed: true }
+    });
+
+    // Link the validation payment to the request it paid for, so the
+    // order can never be replayed for a second queue entry.
+    await db.prisma.billingOrder.update({
+      where: { id: payOrder.id },
+      data: { tenantId: request.id }
     });
 
     res.json({ success: true, message: 'Your onboarding request has been submitted successfully and is awaiting review.' });

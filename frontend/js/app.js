@@ -4293,11 +4293,61 @@ async function showPlanWall(info) {
   }
 }
 
-function planWallChoose(planId) {
-  // Online checkout (Razorpay subscriptions) is the next build; until it
-  // lands, choosing a plan records the intent in the UI only. The wall
-  // stays honest: no fake payment step.
-  showToast('Online payment opens shortly — your data is safe and nothing is deleted. The BakeFlow team will help you continue on ' + (planId === 'tier3' ? 'Live Bakery' : 'Core') + ' right away.', true);
+function loadRazorpayCheckout() {
+  return new Promise((resolve, reject) => {
+    if (window.Razorpay) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Could not load the payment window.'));
+    document.head.appendChild(s);
+  });
+}
+
+// Choosing a plan on the wall runs the real Razorpay checkout. The plan
+// activates only when the server verifies the payment signature (or the
+// webhook lands) — the browser's word is never enough.
+async function planWallChoose(planId) {
+  try {
+    showToast('Starting secure payment…');
+    const co = await API.billingCheckout(planId);
+    if (co.mock) {
+      // Test mode (no live payment keys on this server): simulate.
+      await API.billingMockPay(co.orderId);
+      showToast('✅ Payment simulated — your plan is active. Reloading…');
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
+    await loadRazorpayCheckout();
+    const rzp = new Razorpay({
+      key: co.keyId,
+      order_id: co.razorpayOrderId,
+      amount: co.amount,
+      currency: co.currency,
+      name: 'BakeFlow',
+      description: (co.plan ? co.plan.name : 'Plan') + ' — monthly',
+      prefill: co.prefill || {},
+      theme: { color: '#3a2317' },
+      handler: async (resp) => {
+        try {
+          await API.billingVerify({
+            razorpay_order_id: resp.razorpay_order_id,
+            razorpay_payment_id: resp.razorpay_payment_id,
+            razorpay_signature: resp.razorpay_signature,
+          });
+          showToast('✅ Payment confirmed — your plan is active. Reloading…');
+          setTimeout(() => location.reload(), 900);
+        } catch (e) {
+          showToast('Payment received — activation is confirming in the background and will reflect in a minute. Your data is safe.', true);
+        }
+      },
+      modal: { ondismiss: () => showToast('Payment window closed — no charge was made.', true) },
+    });
+    rzp.on('payment.failed', () => showToast('The payment failed — no money was taken. Please try again.', true));
+    rzp.open();
+  } catch (e) {
+    showToast('Could not start the payment: ' + (e.message || 'please try again.'), true);
+  }
 }
 
 async function saveSaleInvoice() {
