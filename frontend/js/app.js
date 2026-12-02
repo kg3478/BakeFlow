@@ -3409,11 +3409,31 @@ async function confirmScanImport() {
 
     // Match a master item by exact name, else by canonical name (the same
     // product previously saved under a different pack-size name), if unique
-    const findScanMatch = (master) => {
+    const findScanMatch = (master, allowTokenFallback = false) => {
       let hit = master.find(m => !m.deleted && normalizeName(m.name) === normScanned);
       if (!hit && canonScanned.length > 3) {
         const cands = master.filter(m => !m.deleted && normalizeName(extractCanonicalName(m.name)) === canonScanned);
         if (cands.length === 1) hit = cands[0];
+      }
+      if (!hit && allowTokenFallback) {
+        // Token-subset fallback (ingredients only — for packaging the size IS the variant, so 'Cake Box 1kg' must never merge into 'Cake Box 500g'): the same product under a reordered or
+        // shortened name (e.g. master "Butter (Amul)" vs scanned
+        // "Amul Butter Unsalted") — one name's words all appear in the
+        // other. Needs >= 2 words on the smaller side and a UNIQUE
+        // candidate, so generic one-word overlaps never merge wrongly.
+        const tokens = (n) => new Set(extractCanonicalName(n).toLowerCase().split(/[^a-z0-9]+/).filter(t => t && !/^\d+$/.test(t)));
+        const st = tokens(name);
+        if (st.size >= 2) {
+          const cands = master.filter(m => {
+            if (m.deleted) return false;
+            const mt = tokens(m.name);
+            if (mt.size < 2) return false;
+            const small = st.size <= mt.size ? st : mt;
+            const big = st.size <= mt.size ? mt : st;
+            return [...small].every(t => big.has(t));
+          });
+          if (cands.length === 1) hit = cands[0];
+        }
       }
       return hit;
     };
@@ -3430,7 +3450,7 @@ async function confirmScanImport() {
       const result = await stockFn(existing.id, newQty, Number(existing.minAlert) || 0);
       existing.stockQty = result && result.stockQty !== undefined ? Number(result.stockQty) : newQty;
       if (converted && price > 0 && added > 0 && newQty > 0) {
-        const newRate = (oldQty * oldRate + qty * price) / newQty;
+        const newRate = Math.round(((oldQty * oldRate + qty * price) / newQty) * 10000) / 10000;
         if (isFinite(newRate) && Math.abs(newRate - oldRate) > 1e-9) {
           if (!existing.rateHistory) existing.rateHistory = [];
           existing.rateHistory.unshift({ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate, newRate });
@@ -3442,7 +3462,7 @@ async function confirmScanImport() {
 
     try {
       if (type === 'ingredient') {
-        const existing = findScanMatch(ingredientsMaster);
+        const existing = findScanMatch(ingredientsMaster, true);
         if (existing) {
           if (updateStock) {
             await restockExisting(existing,
@@ -3451,7 +3471,7 @@ async function confirmScanImport() {
           }
           updated++;
         } else {
-          const saved = await API.addIngredient({ name, cat: 'Other', unit: packUnit, rate: packSize > 0 ? price / packSize : price });
+          const saved = await API.addIngredient({ name, cat: 'Other', unit: packUnit, rate: packSize > 0 ? Math.round((price / packSize) * 10000) / 10000 : price });
           if (updateStock) {
             await API.updateIngredientStock(saved.id, addedInPackUnit, 0);
             saved.stockQty = addedInPackUnit;
@@ -3472,7 +3492,7 @@ async function confirmScanImport() {
           }
           updated++;
         } else {
-          const saved = await API.addPackaging({ name, type: 'Other', size: 'Standard', rate: packSize > 0 ? price / packSize : price, vendor: 'Supplier' });
+          const saved = await API.addPackaging({ name, type: 'Other', size: 'Standard', rate: packSize > 0 ? Math.round((price / packSize) * 10000) / 10000 : price, vendor: 'Supplier' });
           if (updateStock) {
             await API.updatePackagingStock(saved.id, addedInPackUnit, 0);
             saved.stockQty = addedInPackUnit;

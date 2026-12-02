@@ -765,7 +765,7 @@
     </div>
     <div class="card">
       <table>
-        <thead><tr><th>Invoice #</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>By</th><th>Date</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Invoice #</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>By</th><th>Date</th><th>WhatsApp</th><th>Actions</th></tr></thead>
         <tbody id="invoices-table-body"></tbody>
       </table>
     </div>
@@ -1372,8 +1372,17 @@
   <div class="page-header"><div class="page-title">Audit Log</div></div>
   <div class="content">
     <div class="card">
-      <div class="card-title">Recent Activity</div>
-      <div id="audit-log-list" style="font-size:13px;color:var(--bo-muted);">No activity logged yet.</div>
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span>Recent Activity</span>
+        <input id="audit-search" type="text" placeholder="Search actions, people, details…" oninput="renderAuditLog()" style="font-size:13px;padding:7px 12px;border:1px solid var(--bo-border);border-radius:8px;min-width:240px;font-family:'DM Sans',sans-serif;font-weight:400;">
+      </div>
+      <table>
+        <thead>
+          <tr><th>Date &amp; Time</th><th>Who</th><th>Action</th><th>Details</th></tr>
+        </thead>
+        <tbody id="audit-table-body"></tbody>
+      </table>
+      <div style="font-size:12px;color:var(--bo-muted);margin-top:10px;">Every action is recorded with the name and role of the person who did it — owner, employee or platform admin.</div>
     </div>
   </div>
 </div>
