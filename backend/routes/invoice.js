@@ -55,6 +55,13 @@ router.post('/scan', enforceQuota, async (req, res) => {
   try {
     const { image, mimeType } = req.body;
     if (!image) return res.status(400).json({ error: 'No image provided' });
+    const allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    if (mimeType && !allowedMime.includes(String(mimeType).toLowerCase())) {
+      return res.status(400).json({ error: 'Unsupported image type. Please upload a JPG, PNG or WebP photo of the invoice.' });
+    }
+    if (typeof image !== 'string' || image.length > 14 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Image is too large. Please upload a photo under 10 MB.' });
+    }
     if (!process.env.GEMINI_API_KEY) return res.status(400).json({ error: 'GEMINI_API_KEY not configured' });
 
     const apiKey = process.env.GEMINI_API_KEY.trim().replace(/^["']|["']$/g, '');

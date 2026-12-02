@@ -6,9 +6,32 @@ const PLAN_LIMITS = {
   pro: { gemini_scans: 1000, whatsapp_sends: 2000 }
 };
 
+// The public demo shares the platform's Gemini key and resets freely, so
+// without a cap anyone could burn the platform's scan quota through it.
+// In-memory daily counter (resets on server restart — a damper, not a ledger).
+let demoScanCounter = { day: '', count: 0 };
+
 async function enforceQuota(req, res, next) {
   const tenantId = req.user?.tenantId;
-  if (!tenantId || req.user?.isDemo || req.user?.role === 'demo_admin') return next();
+
+  if (req.user?.isDemo || req.user?.role === 'demo_admin') {
+    const p = req.baseUrl + req.path;
+    if (p.includes('/scan')) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (demoScanCounter.day !== today) demoScanCounter = { day: today, count: 0 };
+      demoScanCounter.count++;
+      const cap = parseInt(process.env.DEMO_SCAN_DAILY_CAP || '100', 10);
+      if (demoScanCounter.count > cap) {
+        return res.status(429).json({
+          success: false,
+          error: 'The demo has reached its daily scan limit. Please try again tomorrow — or create your own bakery account to scan without demo limits.'
+        });
+      }
+    }
+    return next();
+  }
+
+  if (!tenantId) return next();
 
   const path = req.baseUrl + req.path; // e.g. /api/invoice/scan or /api/sales/:id/whatsapp
 

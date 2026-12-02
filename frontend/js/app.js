@@ -564,8 +564,8 @@ function renderDashboardTable() {
   }
   body.innerHTML = active.map(p => `
     <tr>
-      <td><span style="font-size:16px;margin-right:6px;">${p.emoji}</span>${p.name}</td>
-      <td><span class="badge badge-gold">${p.cat}</span></td>
+      <td><span style="font-size:16px;margin-right:6px;">${esc(p.emoji)}</span>${esc(p.name)}</td>
+      <td><span class="badge badge-gold">${esc(p.cat)}</span></td>
       <td>₹${p.cost}</td><td>₹${p.sell}</td>
       <td><span class="badge badge-green">${p.margin}%</span></td>
       <td><span class="badge badge-gold">Active</span></td>
@@ -586,9 +586,9 @@ function renderProductCatalog() {
     var isDeleted = !!p.deleted;
     return `
     <div class="product-card" style="${isDeleted?'opacity:0.5;border-style:dashed;':''}">
-      <span class="emoji">${p.emoji}</span>
-      <div class="pc-name">${p.name}${isDeleted?'<span class="deleted-tag"> Deleted</span>':''}</div>
-      <div class="pc-cat">${p.cat}</div>
+      <span class="emoji">${esc(p.emoji)}</span>
+      <div class="pc-name">${esc(p.name)}${isDeleted?'<span class="deleted-tag"> Deleted</span>':''}</div>
+      <div class="pc-cat">${esc(p.cat)}</div>
       <div class="pc-price">Cost: ₹${p.cost} → Sell: ₹${p.sell}</div>
       <div class="pc-margin">Markup: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${Math.round((p.sell - p.cost) * 100) / 100}</span></div>
       <div style="display:flex;gap:6px;margin-top:10px;">
@@ -617,9 +617,9 @@ function renderIngredientsMaster() {
     var isDeleted = !!i.deleted;
     return `
     <tr class="${isDeleted?'soft-deleted':''}">
-      <td style="font-weight:500;">${i.name}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
-      <td><span class="badge badge-info">${i.cat}</span></td>
-      <td>${i.unit}</td>
+      <td style="font-weight:500;">${esc(i.name)}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
+      <td><span class="badge badge-info">${esc(i.cat)}</span></td>
+      <td>${esc(i.unit)}</td>
       <td>
         <div style="display:flex;align-items:center;gap:6px;">
           <input type="number" id="master-ing-rate-${realIdx}" value="${i.rate}" style="width:80px;padding:4px 8px;font-size:12px;" ${isDeleted?'disabled':''}>
@@ -660,11 +660,11 @@ function viewIngredientHistory(idx) {
   var history = item.rateHistory || [];
   var timelineHtml = history.length === 0
     ? '<div style="color:var(--bo-muted);font-size:13px;padding:12px 0;">No rate changes recorded yet.</div>'
-    : `<div class="timeline">${history.map(h=>`<div class="timeline-item"><div class="timeline-time">${new Date(h.timestamp).toLocaleString()}</div><div>Rate changed from <strong>₹${h.oldRate}</strong> to <strong>₹${h.newRate}</strong> (per ${item.unit})</div></div>`).join('')}</div>`;
+    : `<div class="timeline">${history.map(h=>`<div class="timeline-item"><div class="timeline-time">${new Date(h.timestamp).toLocaleString()}</div><div>Rate changed from <strong>₹${h.oldRate}</strong> to <strong>₹${h.newRate}</strong> (per ${esc(item.unit)})</div></div>`).join('')}</div>`;
   openModal(`
-    <div class="modal-header"><h3>Rate History: ${item.name}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h3>Rate History: ${esc(item.name)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
-      <div style="font-size:13.5px;margin-bottom:12px;color:var(--bo-muted);">Category: <strong>${item.cat}</strong> • Unit: <strong>${item.unit}</strong> • Current Rate: <strong>₹${item.rate}</strong></div>
+      <div style="font-size:13.5px;margin-bottom:12px;color:var(--bo-muted);">Category: <strong>${esc(item.cat)}</strong> • Unit: <strong>${esc(item.unit)}</strong> • Current Rate: <strong>₹${item.rate}</strong></div>
       <div class="section-divider" style="margin:12px 0 8px;"><span>Price Changes</span></div>
       ${timelineHtml}
     </div>
@@ -686,16 +686,16 @@ function renderPackagingMaster() {
     var isDeleted = !!p.deleted;
     return `
     <tr class="${isDeleted?'soft-deleted':''}">
-      <td style="font-weight:500;">${p.name}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
-      <td><span class="badge badge-gold">${p.type}</span></td>
-      <td>${p.size}</td>
+      <td style="font-weight:500;">${esc(p.name)}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
+      <td><span class="badge badge-gold">${esc(p.type)}</span></td>
+      <td>${esc(p.size)}</td>
       <td>
         <div style="display:flex;align-items:center;gap:6px;">
           <input type="number" id="master-pack-rate-${realIdx}" value="${p.rate}" style="width:80px;padding:4px 8px;font-size:12px;" ${isDeleted?'disabled':''}>
           <button class="btn btn-sm" style="padding:4px 6px;border:none;background:transparent;color:var(--bo-gold-dark);" onclick="viewPackagingHistory(${realIdx})" title="Price History"><i class="ti ti-history"></i></button>
         </div>
       </td>
-      <td style="color:var(--bo-muted);font-size:12px;">${p.vendor}</td>
+      <td style="color:var(--bo-muted);font-size:12px;">${esc(p.vendor)}</td>
       <td style="display:flex;gap:5px;align-items:center;">
         ${isDeleted
           ? `<button class="btn btn-sm btn-success-solid" onclick="restorePackagingItem(${realIdx})"><i class="ti ti-restore"></i> Restore</button>
@@ -730,9 +730,9 @@ function viewPackagingHistory(idx) {
     ? '<div style="color:var(--bo-muted);font-size:13px;padding:12px 0;">No rate changes recorded yet.</div>'
     : `<div class="timeline">${history.map(h=>`<div class="timeline-item"><div class="timeline-time">${new Date(h.timestamp).toLocaleString()}</div><div>Rate changed from <strong>₹${h.oldRate}</strong> to <strong>₹${h.newRate}</strong></div></div>`).join('')}</div>`;
   openModal(`
-    <div class="modal-header"><h3>Rate History: ${item.name}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-header"><h3>Rate History: ${esc(item.name)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
-      <div style="font-size:13.5px;margin-bottom:12px;color:var(--bo-muted);">Type: <strong>${item.type}</strong> • Size: <strong>${item.size}</strong> • Current Rate: <strong>₹${item.rate}</strong></div>
+      <div style="font-size:13.5px;margin-bottom:12px;color:var(--bo-muted);">Type: <strong>${esc(item.type)}</strong> • Size: <strong>${esc(item.size)}</strong> • Current Rate: <strong>₹${item.rate}</strong></div>
       <div class="section-divider" style="margin:12px 0 8px;"><span>Price Changes</span></div>
       ${timelineHtml}
     </div>
@@ -960,7 +960,7 @@ function renderReports() {
       profitabilityChart.innerHTML = entries.slice(0, 8).map(e => `
         <div style="margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px;">
-            <span>${e.cat}</span>
+            <span>${esc(e.cat)}</span>
             <span style="font-weight:500;color:var(--bo-success);">${Math.round(e.avg)}%</span>
           </div>
           <div class="progress-bar">
@@ -1046,7 +1046,7 @@ function renderReports() {
         const share = totalGP > 0 ? ((p.profit / totalGP) * 100).toFixed(1) : '0';
         return `
           <tr>
-            <td><strong>${p.name}</strong></td>
+            <td><strong>${esc(p.name)}</strong></td>
             <td style="text-align:right;">${p.qty}</td>
             <td style="text-align:right;">₹${Math.round(p.revenue).toLocaleString('en-IN')}</td>
             <td style="text-align:right;color:var(--bo-success);font-weight:600;">₹${Math.round(p.profit).toLocaleString('en-IN')}</td>
@@ -1122,7 +1122,7 @@ function renderReports() {
         const margin = c.revenue > 0 ? Math.round((c.profit / c.revenue) * 100) : 0;
         return `
           <div class="card-sm" style="border:1px solid var(--bo-border);background:var(--bo-white);border-radius:8px;">
-            <div style="font-weight:600;font-size:13.5px;margin-bottom:8px;color:var(--bo-brown);">${c.name}</div>
+            <div style="font-weight:600;font-size:13.5px;margin-bottom:8px;color:var(--bo-brown);">${esc(c.name)}</div>
             <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--bo-muted);">Revenue:</span><strong>₹${Math.round(c.revenue).toLocaleString('en-IN')}</strong></div>
             <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--bo-muted);">Gross Profit:</span><strong style="color:var(--bo-success);">₹${Math.round(c.profit).toLocaleString('en-IN')}</strong></div>
             <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:var(--bo-muted);">Avg. Margin:</span><strong>${margin}%</strong></div>
@@ -1184,8 +1184,8 @@ function renderReports() {
     const sortedIngs = ingredientsMaster.filter(i => !i.deleted).sort((a, b) => b.rate - a.rate);
     driversIngEl.innerHTML = sortedIngs.slice(0, 5).map(i => `
       <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;">
-        <span>${i.name}</span>
-        <strong style="color:var(--bo-gold-dark);">₹${i.rate.toFixed(2)}/${i.unit}</strong>
+        <span>${esc(i.name)}</span>
+        <strong style="color:var(--bo-gold-dark);">₹${i.rate.toFixed(2)}/${esc(i.unit)}</strong>
       </div>`).join('');
   }
   
@@ -1194,7 +1194,7 @@ function renderReports() {
     const sortedPacks = packagingMaster.filter(p => !p.deleted).sort((a, b) => b.rate - a.rate);
     driversPackEl.innerHTML = sortedPacks.slice(0, 5).map(p => `
       <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;">
-        <span>${p.name}</span>
+        <span>${esc(p.name)}</span>
         <strong style="color:var(--bo-gold-dark);">₹${p.rate.toFixed(2)}</strong>
       </div>`).join('');
   }
@@ -1234,7 +1234,7 @@ function renderReports() {
         const aov = c.freq > 0 ? (c.revenue / c.freq) : 0;
         return `
           <tr>
-            <td><strong>${c.name}</strong></td>
+            <td><strong>${esc(c.name)}</strong></td>
             <td style="text-align:right;">${c.freq}</td>
             <td style="text-align:right;font-weight:500;color:var(--bo-gold-dark);">₹${Math.round(c.revenue).toLocaleString('en-IN')}</td>
             <td style="text-align:right;">₹${Math.round(aov).toLocaleString('en-IN')}</td>
@@ -1326,8 +1326,8 @@ function renderReports() {
       if (share > 50) {
         insights.push({
           type: 'info',
-          title: `High Category Concentration in ${topCat.name}`,
-          desc: `${topCat.name} accounts for ${share}% of all revenue. While this is your core strength, consider diversifying catalog products to reduce reliance.`
+          title: `High Category Concentration in ${esc(topCat.name)}`,
+          desc: `${esc(topCat.name)} accounts for ${share}% of all revenue. While this is your core strength, consider diversifying catalog products to reduce reliance.`
         });
       }
     }
@@ -1349,6 +1349,13 @@ function renderReports() {
       }).join('');
     }
   }
+}
+
+// ── HTML escaping: every user-controlled string rendered via innerHTML
+// must pass through esc() so a stored name like <img onerror=…> can never
+// execute script in another user's browser (stored XSS / token theft).
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // ── Canonical name helper (strips trailing weight like 100GM, 500G, 1KG) ────
@@ -1647,9 +1654,9 @@ function handleSearchInput(inputEl, type) {
   activeMatches=matches;
   if(!matches.length){resEl.innerHTML='';resEl.classList.add('hidden');return;}
   resEl.innerHTML=matches.map((m,i)=>{
-    var rateStr=m.vendor?`₹${m.rate} (${m.vendor})`:`₹${m.rate}/${m.unit}`;
+    var rateStr=m.vendor?`₹${m.rate} (${esc(m.vendor)})`:`₹${m.rate}/${esc(m.unit)}`;
     var label=m.cat||m.type||'Deco';
-    return `<div class="autocomplete-item" data-idx="${i}" onclick="selectSuggestion(${idx},activeMatches[${i}],'${type}')"><span>${m.name}</span><span class="details">${label} • ${rateStr}</span></div>`;
+    return `<div class="autocomplete-item" data-idx="${i}" onclick="selectSuggestion(${idx},activeMatches[${i}],'${type}')"><span>${esc(m.name)}</span><span class="details">${label} • ${rateStr}</span></div>`;
   }).join('');
   resEl.classList.remove('hidden');
 }
@@ -1789,7 +1796,7 @@ function renderIngredients(){
   el.innerHTML=ingredients.map((ing,i)=>`
     <div class="ingredient-row" data-id="${ing.id}">
       <div class="autocomplete-wrapper">
-        <input type="text" class="autocomplete-input ing-search" placeholder="Ingredient name" value="${ing.name}" data-idx="${i}" autocomplete="off" onchange="ingredients[${i}].name=this.value;recalculate()">
+        <input type="text" class="autocomplete-input ing-search" placeholder="Ingredient name" value="${esc(ing.name)}" data-idx="${i}" autocomplete="off" onchange="ingredients[${i}].name=this.value;recalculate()">
         <div class="autocomplete-results hidden" id="ing-results-${i}"></div>
       </div>
       <input type="number" placeholder="Qty" value="${ing.qty||''}" min="0" step="0.01" onchange="ingredients[${i}].qty=+this.value;recalculate()">
@@ -1808,7 +1815,7 @@ function renderDecorations(){
   el.innerHTML=decorations.map((d,i)=>`
     <div class="ingredient-row" data-id="${d.id}">
       <div class="autocomplete-wrapper">
-        <input type="text" class="autocomplete-input deco-search" placeholder="Decoration item" value="${d.name}" data-idx="${i}" autocomplete="off" onchange="decorations[${i}].name=this.value;recalculate()">
+        <input type="text" class="autocomplete-input deco-search" placeholder="Decoration item" value="${esc(d.name)}" data-idx="${i}" autocomplete="off" onchange="decorations[${i}].name=this.value;recalculate()">
         <div class="autocomplete-results hidden" id="dec-results-${i}"></div>
       </div>
       <input type="number" placeholder="Qty" value="${d.qty||''}" min="0" step="0.01" onchange="decorations[${i}].qty=+this.value;recalculate()">
@@ -1827,7 +1834,7 @@ function renderPackaging(){
   el.innerHTML=packaging.map((p,i)=>`
     <div class="ingredient-row" style="grid-template-columns:2fr 1fr 1fr 1fr auto;" data-id="${p.id}">
       <div class="autocomplete-wrapper">
-        <input type="text" class="autocomplete-input pack-search" placeholder="Packaging item" value="${p.name}" data-idx="${i}" autocomplete="off" onchange="packaging[${i}].name=this.value;recalculate()">
+        <input type="text" class="autocomplete-input pack-search" placeholder="Packaging item" value="${esc(p.name)}" data-idx="${i}" autocomplete="off" onchange="packaging[${i}].name=this.value;recalculate()">
         <div class="autocomplete-results hidden" id="pac-results-${i}"></div>
       </div>
       <input type="number" placeholder="Qty" value="${p.qty||''}" min="0" step="1" onchange="packaging[${i}].qty=+this.value;recalculate()">
@@ -2191,7 +2198,7 @@ function loadOrderForEdit(orderId){
   var oldBanner=document.getElementById('calc-edit-banner');if(oldBanner)oldBanner.remove();
   var banner=document.createElement('div');
   banner.id='calc-edit-banner';banner.className='edit-banner';
-  banner.innerHTML=`<div><span class="badge badge-gold" style="margin-right:8px;">EDITING</span><span>Editing <strong>${order.name}</strong> (Saved ${order.date})</span></div><div style="display:flex;gap:10px;"><button class="btn btn-sm" onclick="applyCurrentMasterRates('${order.id}')"><i class="ti ti-refresh"></i> Update to Current Rates</button><button class="btn btn-sm btn-danger" onclick="cancelEdit()"><i class="ti ti-x"></i> Cancel</button></div>`;
+  banner.innerHTML=`<div><span class="badge badge-gold" style="margin-right:8px;">EDITING</span><span>Editing <strong>${esc(order.name)}</strong> (Saved ${order.date})</span></div><div style="display:flex;gap:10px;"><button class="btn btn-sm" onclick="applyCurrentMasterRates('${order.id}')"><i class="ti ti-refresh"></i> Update to Current Rates</button><button class="btn btn-sm btn-danger" onclick="cancelEdit()"><i class="ti ti-x"></i> Cancel</button></div>`;
   contentEl.insertBefore(banner,contentEl.firstChild);
   document.getElementById('calc-name').value=order.name;
   document.getElementById('calc-batch').value=order.batchSize||1;
@@ -2274,21 +2281,21 @@ function executeConfirm(){document.getElementById('confirm-overlay').classList.a
 // ── Saved Orders CRUD ─────────────────────────────────────────
 function softDeleteOrderConfirm(orderId){
   var order=savedOrders.find(o=>o.id===orderId);if(!order)return;
-  showConfirm({title:'Delete this order?',body:`<strong>"${order.name}"</strong> will be marked as deleted. You can restore it anytime.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
+  showConfirm({title:'Delete this order?',body:`<strong>"${esc(order.name)}"</strong> will be marked as deleted. You can restore it anytime.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
     try{order.deleted=true;order.deletedAt=Date.now();await API.softDeleteOrder(orderId);savedOrders=await API.getOrders();document.getElementById('dash-orders').textContent=savedOrders.filter(o=>!o.deleted).length;renderSavedOrdersList();showToast('Order deleted.');}catch(e){showToast('Failed!',true);}
   }});
 }
 
 async function restoreOrder(orderId){
   var order=savedOrders.find(o=>o.id===orderId);if(!order)return;
-  showConfirm({title:'Restore this order?',body:`<strong>"${order.name}"</strong> will be made active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
+  showConfirm({title:'Restore this order?',body:`<strong>"${esc(order.name)}"</strong> will be made active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
     try{await API.restoreOrder(orderId);savedOrders=await API.getOrders();document.getElementById('dash-orders').textContent=savedOrders.filter(o=>!o.deleted).length;renderSavedOrdersList();showToast('Order restored!');}catch(e){showToast('Failed!',true);}
   }});
 }
 
 function hardDeleteOrder(orderId){
   var order=savedOrders.find(o=>o.id===orderId);if(!order)return;
-  showConfirm({title:'Permanently delete?',body:`<strong>"${order.name}"</strong> will be <strong>permanently removed</strong>. This cannot be undone.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
+  showConfirm({title:'Permanently delete?',body:`<strong>"${esc(order.name)}"</strong> will be <strong>permanently removed</strong>. This cannot be undone.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
     try{await API.hardDeleteOrder(orderId);savedOrders=await API.getOrders();document.getElementById('dash-orders').textContent=savedOrders.filter(o=>!o.deleted).length;renderSavedOrdersList();showToast('Order permanently deleted.');}catch(e){showToast('Failed!',true);}
   }});
 }
@@ -2310,19 +2317,19 @@ function bulkDeleteOrders(){
 // ── Ingredients CRUD ──────────────────────────────────────────
 function softDeleteIngredient(idx){
   var item=ingredientsMaster[idx];if(!item)return;
-  showConfirm({title:'Delete this ingredient?',body:`<strong>"${item.name}"</strong> will be removed from active use. Historical orders are unaffected.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
+  showConfirm({title:'Delete this ingredient?',body:`<strong>"${esc(item.name)}"</strong> will be removed from active use. Historical orders are unaffected.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
     try{item.deleted=true;item.deletedAt=Date.now();await API.softDeleteIngredient(item.id);renderIngredientsMaster();showToast(`"${item.name}" deleted.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
 async function restoreIngredient(idx){
   var item=ingredientsMaster[idx];if(!item)return;
-  showConfirm({title:'Restore ingredient?',body:`<strong>"${item.name}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
+  showConfirm({title:'Restore ingredient?',body:`<strong>"${esc(item.name)}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
     try{await API.restoreIngredient(item.id);delete item.deleted;delete item.deletedAt;renderIngredientsMaster();showToast(`"${item.name}" restored!`);}catch(e){showToast('Restore failed!',true);}
   }});
 }
 function hardDeleteIngredient(idx){
   var item=ingredientsMaster[idx];if(!item)return;
-  showConfirm({title:'Permanently delete ingredient?',body:`<strong>"${item.name}"</strong> will be <strong>permanently removed</strong>. Historical orders are unaffected. This cannot be undone.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
+  showConfirm({title:'Permanently delete ingredient?',body:`<strong>"${esc(item.name)}"</strong> will be <strong>permanently removed</strong>. Historical orders are unaffected. This cannot be undone.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
     try{await API.hardDeleteIngredient(item.id);ingredientsMaster.splice(idx,1);renderIngredientsMaster();showToast(`"${item.name}" permanently deleted.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
@@ -2330,19 +2337,19 @@ function hardDeleteIngredient(idx){
 // ── Packaging CRUD ────────────────────────────────────────────
 function softDeletePackagingItem(idx){
   var item=packagingMaster[idx];if(!item)return;
-  showConfirm({title:'Delete this packaging item?',body:`<strong>"${item.name}"</strong> will be marked as deleted.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
+  showConfirm({title:'Delete this packaging item?',body:`<strong>"${esc(item.name)}"</strong> will be marked as deleted.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
     try{item.deleted=true;item.deletedAt=Date.now();await API.softDeletePackaging(item.id);renderPackagingMaster();showToast(`"${item.name}" deleted.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
 async function restorePackagingItem(idx){
   var item=packagingMaster[idx];if(!item)return;
-  showConfirm({title:'Restore packaging item?',body:`<strong>"${item.name}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
+  showConfirm({title:'Restore packaging item?',body:`<strong>"${esc(item.name)}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
     try{await API.restorePackaging(item.id);delete item.deleted;delete item.deletedAt;renderPackagingMaster();showToast(`"${item.name}" restored!`);}catch(e){showToast('Restore failed!',true);}
   }});
 }
 function hardDeletePackagingItem(idx){
   var item=packagingMaster[idx];if(!item)return;
-  showConfirm({title:'Permanently delete packaging item?',body:`<strong>"${item.name}"</strong> will be permanently removed.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
+  showConfirm({title:'Permanently delete packaging item?',body:`<strong>"${esc(item.name)}"</strong> will be permanently removed.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
     try{await API.hardDeletePackaging(item.id);packagingMaster.splice(idx,1);renderPackagingMaster();showToast(`"${item.name}" permanently deleted.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
@@ -2350,19 +2357,19 @@ function hardDeletePackagingItem(idx){
 // ── Product Catalog CRUD ──────────────────────────────────────
 function softDeleteCatalogProduct(idx){
   var item=catalogProducts[idx];if(!item)return;
-  showConfirm({title:'Delete this product?',body:`<strong>"${item.name}"</strong> will be removed from the active catalog.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
+  showConfirm({title:'Delete this product?',body:`<strong>"${esc(item.name)}"</strong> will be removed from the active catalog.`,actionLabel:'Delete',btnIcon:'ti-trash',callback:async()=>{
     try{item.deleted=true;item.deletedAt=Date.now();await API.softDeleteProduct(item.id);renderProductCatalog();renderDashboardTable();showToast(`"${item.name}" removed from catalog.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
 async function restoreCatalogProduct(idx){
   var item=catalogProducts[idx];if(!item)return;
-  showConfirm({title:'Restore product?',body:`<strong>"${item.name}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
+  showConfirm({title:'Restore product?',body:`<strong>"${esc(item.name)}"</strong> will be active again.`,actionLabel:'Restore',actionClass:'btn-success-solid',btnIcon:'ti-restore',iconRestore:true,callback:async()=>{
     try{await API.restoreProduct(item.id);delete item.deleted;delete item.deletedAt;renderProductCatalog();renderDashboardTable();showToast(`"${item.name}" restored!`);}catch(e){showToast('Restore failed!',true);}
   }});
 }
 function hardDeleteCatalogProduct(idx){
   var item=catalogProducts[idx];if(!item)return;
-  showConfirm({title:'Permanently delete product?',body:`<strong>"${item.name}"</strong> will be permanently removed.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
+  showConfirm({title:'Permanently delete product?',body:`<strong>"${esc(item.name)}"</strong> will be permanently removed.`,actionLabel:'Delete Forever',btnIcon:'ti-trash-x',callback:async()=>{
     try{await API.hardDeleteProduct(item.id);catalogProducts.splice(idx,1);renderProductCatalog();renderDashboardTable();showToast(`"${item.name}" permanently deleted.`);}catch(e){showToast('Delete failed!',true);}
   }});
 }
@@ -2392,8 +2399,8 @@ function renderSavedOrdersList(){
           return `<tr class="${isDeleted?'soft-deleted':''}">
             <td class="checkbox-cell">${isDeleted?'':'<input type="checkbox" class="row-check order-check" value="'+o.id+'" onchange="updateBulkBar()">'}
             </td>
-            <td style="font-weight:500;">${o.name}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
-            <td><span class="badge badge-info">${o.category||'—'}</span></td>
+            <td style="font-weight:500;">${esc(o.name)}${isDeleted?'<span class="deleted-tag"><i class="ti ti-trash" style="font-size:9px;"></i> Deleted</span>':''}</td>
+            <td><span class="badge badge-info">${esc(o.category||'—')}</span></td>
             <td style="color:var(--bo-muted);font-size:12px;">${o.date||''}</td>
             <td>₹${(s.totalCost||0).toFixed(0)}</td>
             <td style="color:var(--bo-success);font-weight:500;">₹${s.sellingPrice||0}</td>
@@ -2420,7 +2427,7 @@ function viewOrderInvoice(orderId){
   var s=order.summary||{};
   var catLabel={'fruit-cake':'Fruit Cake','theme-cake':'Theme Cake','brownie':'Brownie Box','cookie':'Cookie Box','fusion-cake':'Fusion Cake','chocolate':'Chocolate Box','bread':'Artisan Bread','gift-box':'Gift Box','cake':'Celebration Cake','cupcake':'Cupcakes','custom':'Fully Custom'}[order.category]||order.category||'Custom Order';
   openModal(`
-    <div class="modal-header"><h3>Cost Sheet — ${order.name}</h3>
+    <div class="modal-header"><h3>Cost Sheet — ${esc(order.name)}</h3>
       <div style="display:flex;gap:6px;"><button class="btn btn-sm btn-gold" onclick="window.print()"><i class="ti ti-printer"></i> Print</button><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
     </div>
     <div class="modal-body">
@@ -2430,7 +2437,7 @@ function viewOrderInvoice(orderId){
           <div style="text-align:right;font-size:12px;color:var(--bo-muted);"><div>${order.date||''}</div><div>ID: ${order.id}</div></div>
         </div>
         <div class="invoice-details">
-          <div><strong>Product:</strong> ${order.name}</div>
+          <div><strong>Product:</strong> ${esc(order.name)}</div>
           <div><strong>Category:</strong> ${catLabel}</div>
           <div><strong>Batch Size:</strong> ${order.batchSize||1}</div>
           <div><strong>Servings:</strong> ${order.servings||8}</div>
@@ -2438,9 +2445,9 @@ function viewOrderInvoice(orderId){
         </div>
         <div class="invoice-section-title">Raw Materials</div>
         <table><thead><tr><th>Ingredient</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead>
-        <tbody>${(order.ingredients||[]).map(i=>`<tr><td>${i.name}</td><td>${i.qty}</td><td>${i.unit}</td><td>₹${i.rate}</td><td>₹${((i.qty||0)*(i.rate||0)*(1+(i.wastage||0)/100)).toFixed(2)}</td></tr>`).join('')}</tbody></table>
-        ${(order.decorations||[]).length?`<div class="invoice-section-title">Decoration</div><table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${order.decorations.map(d=>`<tr><td>${d.name}</td><td>${d.qty}</td><td>${d.unit}</td><td>₹${d.rate}</td><td>₹${((d.qty||0)*(d.rate||0)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:''}
-        ${(order.packaging||[]).length?`<div class="invoice-section-title">Packaging</div><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${order.packaging.map(p=>`<tr><td>${p.name}</td><td>${p.qty}</td><td>₹${p.rate}</td><td>₹${((p.qty||0)*(p.rate||0)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:''}
+        <tbody>${(order.ingredients||[]).map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${esc(i.unit)}</td><td>₹${i.rate}</td><td>₹${((i.qty||0)*(i.rate||0)*(1+(i.wastage||0)/100)).toFixed(2)}</td></tr>`).join('')}</tbody></table>
+        ${(order.decorations||[]).length?`<div class="invoice-section-title">Decoration</div><table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${order.decorations.map(d=>`<tr><td>${esc(d.name)}</td><td>${d.qty}</td><td>${esc(d.unit)}</td><td>₹${d.rate}</td><td>₹${((d.qty||0)*(d.rate||0)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:''}
+        ${(order.packaging||[]).length?`<div class="invoice-section-title">Packaging</div><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${order.packaging.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.qty}</td><td>₹${p.rate}</td><td>₹${((p.qty||0)*(p.rate||0)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:''}
         <div class="invoice-summary-grid">
           <div>
             <div class="invoice-total-row"><span>Raw Materials</span><span>₹${(s.rawCost||0).toFixed(2)}</span></div>
@@ -2571,7 +2578,7 @@ async function showRoleModal() {
     const googleToken = window._pendingGoogleCredential;
     const emps = await API.getEmployees(googleToken);
     const sel = document.getElementById('employee-select');
-    if (sel) sel.innerHTML = emps.map(e => `<option value="${e.username || e.index}">${e.name}</option>`).join('') || '<option value="">No employees configured</option>';
+    if (sel) sel.innerHTML = emps.map(e => `<option value="${e.username || e.index}">${esc(e.name)}</option>`).join('') || '<option value="">No employees configured</option>';
   } catch(e) {}
 }
 
@@ -2944,7 +2951,7 @@ async function loadDashboardData() {
     } else {
       lowEl.innerHTML = lowItems.slice(0, 5).map(i => `
         <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(232,213,190,0.3);font-size:12.5px;">
-          <span>${i.name}</span>
+          <span>${esc(i.name)}</span>
           <span style="color:${Number(i.stockQty)===0?'var(--bo-danger)':'var(--bo-gold-dark)'};font-weight:500;">${Number(i.stockQty)===0?'Out of Stock':i.stockQty+' '+(i.unit||'')}</span>
         </div>`).join('');
     }
@@ -2956,7 +2963,7 @@ async function loadDashboardData() {
     riEl.innerHTML = salesInvoices.slice(0, 5).map(inv => `
       <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(232,213,190,0.3);font-size:12.5px;">
         <span style="font-weight:500;min-width:110px;">${inv.invoiceNumber}</span>
-        <span style="color:var(--bo-muted);flex:1;padding:0 8px;">${inv.customerName}</span>
+        <span style="color:var(--bo-muted);flex:1;padding:0 8px;">${esc(inv.customerName)}</span>
         <span style="color:var(--bo-gold-dark);font-weight:500;">₹${Number(inv.totalAmount).toFixed(0)}</span>
       </div>`).join('');
   } else if (riEl) {
@@ -3035,9 +3042,9 @@ function renderMaterialIngredients(showDeleted) {
     const isDel = !!item.deleted;
     return `
     <tr class="${isDel ? 'soft-deleted' : ''}">
-      <td style="font-weight:500;">${item.name}${isDel ? '<span class="deleted-tag"> Deleted</span>' : ''}</td>
-      <td><span class="badge badge-info">${item.cat}</span></td>
-      <td>${item.unit}</td>
+      <td style="font-weight:500;">${esc(item.name)}${isDel ? '<span class="deleted-tag"> Deleted</span>' : ''}</td>
+      <td><span class="badge badge-info">${esc(item.cat)}</span></td>
+      <td>${esc(item.unit)}</td>
       <td>
         <div style="display:flex;align-items:center;gap:4px;">
           <input type="number" id="mat-ing-rate-${idx}" value="${item.rate}" style="width:70px;padding:4px 6px;font-size:12px;" ${isDel ? 'disabled' : ''}>
@@ -3073,9 +3080,9 @@ function renderMaterialPackaging(showDeleted) {
     const isDel = !!item.deleted;
     return `
     <tr class="${isDel ? 'soft-deleted' : ''}">
-      <td style="font-weight:500;">${item.name}${isDel ? '<span class="deleted-tag"> Deleted</span>' : ''}</td>
-      <td><span class="badge badge-gold">${item.type}</span></td>
-      <td>${item.size}</td>
+      <td style="font-weight:500;">${esc(item.name)}${isDel ? '<span class="deleted-tag"> Deleted</span>' : ''}</td>
+      <td><span class="badge badge-gold">${esc(item.type)}</span></td>
+      <td>${esc(item.size)}</td>
       <td>
         <div style="display:flex;align-items:center;gap:4px;">
           <input type="number" id="mat-pack-rate-${idx}" value="${item.rate}" style="width:70px;padding:4px 6px;font-size:12px;" ${isDel ? 'disabled' : ''}>
@@ -3085,7 +3092,7 @@ function renderMaterialPackaging(showDeleted) {
       <td><input type="number" id="mat-pack-stock-${idx}" value="${item.stockQty || 0}" style="width:65px;padding:4px 6px;font-size:12px;" ${isDel ? 'disabled' : ''}></td>
       <td><input type="number" id="mat-pack-min-${idx}" value="${item.minAlert || 0}" style="width:65px;padding:4px 6px;font-size:12px;" ${isDel ? 'disabled' : ''}></td>
       <td>${getStockBadge(item)}</td>
-      <td style="font-size:12px;color:var(--bo-muted);">${item.vendor}</td>
+      <td style="font-size:12px;color:var(--bo-muted);">${esc(item.vendor)}</td>
       <td style="display:flex;gap:4px;align-items:center;">
         ${isDel
           ? `<button class="btn btn-sm btn-success-solid" onclick="restorePackagingItem(${idx})"><i class="ti ti-restore"></i></button>
@@ -3545,9 +3552,9 @@ function renderCustomerList() {
   }
   body.innerHTML = list.map(c => `
     <tr>
-      <td style="font-weight:500;">${c.name}</td>
-      <td>${c.phone || '—'}</td>
-      <td>${c.city || '—'}${c.pincode?' <span style="font-size:11px;color:var(--bo-muted);">('+c.pincode+')</span>':''}</td>
+      <td style="font-weight:500;">${esc(c.name)}</td>
+      <td>${esc(c.phone || '—')}</td>
+      <td>${esc(c.city || '—')}${c.pincode?' <span style="font-size:11px;color:var(--bo-muted);">('+esc(c.pincode)+')</span>':''}</td>
       <td>${c.totalOrders || 0}</td>
       <td>₹${Number(c.totalValue || 0).toLocaleString('en-IN')}</td>
       <td style="font-size:12px;color:var(--bo-muted);">${c.lastOrderDate || '—'}</td>
@@ -3642,7 +3649,7 @@ function searchSaleCustomers() {
   results.classList.remove('hidden');
   results.innerHTML = matches.slice(0, 6).map(c => `
     <div class="cust-result-item" onclick="selectSaleCustomer('${c.id}')">
-      <div><strong>${c.name}</strong> <span style="font-size:12px;color:var(--bo-muted);">— ${c.phone || ''} ${c.city ? '(' + c.city + ')' : ''}</span></div>
+      <div><strong>${esc(c.name)}</strong> <span style="font-size:12px;color:var(--bo-muted);">— ${esc(c.phone || '')} ${c.city ? '(' + esc(c.city) + ')' : ''}</span></div>
       <i class="ti ti-chevron-right" style="color:var(--bo-muted);font-size:14px;"></i>
     </div>`).join('') ||
     `<div style="padding:10px 14px;color:var(--bo-muted);font-size:12px;">No match. <span style="cursor:pointer;color:var(--bo-gold-dark);" onclick="showAddCustomerForSale()">Add new?</span></div>`;
@@ -3680,7 +3687,7 @@ function showAddSaleItemFromCatalog() {
         ? '<div style="color:var(--bo-muted);padding:16px;text-align:center;">No products in catalog yet.</div>'
         : active.map(p => `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid var(--bo-border);">
-            <div><span style="font-size:18px;">${p.emoji}</span> <strong>${p.name}</strong> <span style="font-size:12px;color:var(--bo-muted);">— ₹${p.sell}</span></div>
+            <div><span style="font-size:18px;">${esc(p.emoji)}</span> <strong>${esc(p.name)}</strong> <span style="font-size:12px;color:var(--bo-muted);">— ₹${p.sell}</span></div>
             <button class="btn btn-sm btn-gold" onclick="addSaleItemFromProduct('${p.id}');closeModalBtn();">Add</button>
           </div>`).join('')
       }
@@ -3713,7 +3720,7 @@ function renderSaleItems() {
   if (empty) empty.style.display = 'none';
   container.innerHTML = currentSaleItems.map((item, i) => `
     <div class="sale-item-row">
-      <input type="text" value="${item.name}" placeholder="Item name" oninput="updateSaleItem(${i},'name',this.value)">
+      <input type="text" value="${esc(item.name)}" placeholder="Item name" oninput="updateSaleItem(${i},'name',this.value)">
       <input type="number" value="${item.qty}" min="0.1" step="0.1" style="width:60px;" oninput="updateSaleItem(${i},'qty',this.value)">
       <input type="number" value="${item.unitPrice}" min="0" style="width:80px;" oninput="updateSaleItem(${i},'unitPrice',this.value)">
       <span style="font-size:13px;font-weight:500;color:var(--bo-gold-dark);white-space:nowrap;">₹${(item.qty * item.unitPrice).toFixed(2)}</span>
@@ -3770,7 +3777,7 @@ function updateInvoicePreview() {
   if (tbody) {
     tbody.innerHTML = currentSaleItems.length === 0
       ? '<tr><td colspan="4" style="color:var(--bo-muted);text-align:center;padding:10px;">Add items above</td></tr>'
-      : currentSaleItems.map(i => `<tr><td>${i.name||'—'}</td><td style="text-align:right;">${i.qty}</td><td style="text-align:right;">₹${Number(i.unitPrice).toFixed(2)}</td><td style="text-align:right;">₹${(i.qty*i.unitPrice).toFixed(2)}</td></tr>`).join('');
+      : currentSaleItems.map(i => `<tr><td>${esc(i.name||'—')}</td><td style="text-align:right;">${i.qty}</td><td style="text-align:right;">₹${Number(i.unitPrice).toFixed(2)}</td><td style="text-align:right;">₹${(i.qty*i.unitPrice).toFixed(2)}</td></tr>`).join('');
   }
 
   // Totals
@@ -4447,9 +4454,9 @@ async function renderAuditLog() {
     body.innerHTML = filtered.slice(0, 100).map(l => `
       <tr>
         <td style="font-size:12px;color:var(--bo-muted);white-space:nowrap;">${l.date || ''} ${l.time || ''}</td>
-        <td style="font-weight:500;">${l.employeeName || '—'}</td>
-        <td><span class="badge badge-gold">${l.action || '—'}</span></td>
-        <td style="font-size:12px;color:var(--bo-muted);">${l.details || ''}</td>
+        <td style="font-weight:500;">${esc(l.employeeName || '—')}</td>
+        <td><span class="badge badge-gold">${esc(l.action || '—')}</span></td>
+        <td style="font-size:12px;color:var(--bo-muted);">${esc(l.details || '')}</td>
       </tr>`).join('');
   } catch(e) {
     body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--bo-danger);">Failed to load audit log.</td></tr>';

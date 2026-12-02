@@ -282,8 +282,15 @@ router.post('/employee', async (req, res) => {
       });
     }
 
-    // Fallback: .env-based legacy credentials
-    const empPass = process.env[`EMPLOYEE_${idx}_PASSWORD`] || `emp${idx}pass`;
+    // Fallback: .env-based legacy credentials.
+    // FAIL CLOSED: a legacy account exists only when the operator has
+    // explicitly configured its password. There is deliberately NO default
+    // password — a guessable fallback (e.g. "emp1pass") would be a backdoor
+    // into any tenant with fewer DB employees than the requested index.
+    const empPass = process.env[`EMPLOYEE_${idx}_PASSWORD`];
+    if (!empPass) {
+      return res.status(401).json({ success: false, error: 'Invalid employee password' });
+    }
     const empName = process.env[`EMPLOYEE_${idx}_NAME`] || `Employee ${idx}`;
     let isMatch = empPass.startsWith('$2') ? await bcrypt.compare(password, empPass) : (password === empPass);
     if (!isMatch) {

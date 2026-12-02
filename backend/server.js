@@ -35,7 +35,15 @@ const PORT = process.env.PORT || 3000;
 // In production, restrict origins. In development, allow all.
 const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(o => o.trim())
-  : true; // Allow all in development
+  : [
+      // Safe defaults when CORS_ORIGIN is not configured: the production
+      // origins only (plus localhost outside production for development).
+      // Never reflect arbitrary origins on a credentialed API.
+      'https://bakeflow.in',
+      'https://www.bakeflow.in',
+      'https://bakeflow-6dpf.onrender.com',
+      ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:3999', 'http://localhost:3000', 'http://127.0.0.1:3999']),
+    ];
 
 app.use(cors({
   origin: allowedOrigins,
@@ -52,6 +60,7 @@ app.use((req, res, next) => {
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(), camera=(self), microphone=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   next();
 });
 
@@ -107,13 +116,17 @@ app.get('/api/health', async (req, res) => {
   } catch (err) {
     status.status = 'degraded';
     status.db = 'disconnected';
-    status.error = err.message;
     res.status(503).json(status);
   }
 });
 
 // ── Gemini AI Status / Diagnostic Endpoint ───────────────────
-app.get('/api/gemini-status', async (req, res) => {
+// Platform-admin only: this endpoint reports on the server's Gemini key
+// configuration and must never be reachable anonymously.
+app.get('/api/gemini-status', require('./middleware/auth'), async (req, res) => {
+  if (req.user?.role !== 'platform_admin') {
+    return res.status(403).json({ error: 'Platform admin access required' });
+  }
   const rawKey = process.env.GEMINI_API_KEY;
   if (!rawKey) {
     return res.status(400).json({
@@ -123,7 +136,6 @@ app.get('/api/gemini-status', async (req, res) => {
   }
 
   const apiKey = rawKey.trim().replace(/^["']|["']$/g, '');
-  const maskedKey = apiKey.slice(0, 6) + '...' + apiKey.slice(-4);
 
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
@@ -134,7 +146,6 @@ app.get('/api/gemini-status', async (req, res) => {
     if (!r.ok) {
       return res.status(r.status).json({
         configured: true,
-        maskedKey,
         error: data.error?.message || `Google API error [${r.status}]`,
         details: data
       });
@@ -184,11 +195,10 @@ app.get('/api/gemini-status', async (req, res) => {
 
     res.json({
       configured: true,
-      maskedKey,
       testResults
     });
   } catch (err) {
-    res.status(500).json({ configured: true, maskedKey, error: err.message });
+    res.status(500).json({ configured: true, error: err.message });
   }
 });
 

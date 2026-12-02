@@ -117,6 +117,19 @@ router.post('/:id/send-whatsapp', enforceQuota, async (req, res) => {
     const row = rows.find(r => r.id === req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
     const e = emp(req);
+
+    // Demo mode: NEVER send a real WhatsApp message from the public demo —
+    // it would spend the platform's Twilio balance messaging arbitrary
+    // numbers. Simulate the send so the flow can be demonstrated safely.
+    if (req.user?.isDemo) {
+      row.whatsappSent = true;
+      row.whatsappSentAt = new Date().toLocaleString('en-IN');
+      row.whatsappSentBy = e.name;
+      await db.updateRow('SalesInvoices', row._rowIndex, row);
+      await db.addLog('SEND_WHATSAPP', `${row.invoiceNumber} → ${row.customerPhone} (demo — simulated, not sent)`, e.name, e.email, 'SalesInvoice', row.id);
+      return res.json({ success: true, demo: true, message: 'Demo mode: WhatsApp message simulated — nothing was actually sent.' });
+    }
+
     const businessName = process.env.BUSINESS_NAME || 'BakeFlow';
     const businessPhone = process.env.BUSINESS_PHONE || '';
 
