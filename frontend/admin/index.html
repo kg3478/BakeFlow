@@ -661,6 +661,26 @@
                 </table>
               </div>
             </div>
+
+            <!-- SYSTEM TENANTS -->
+            <div class="panel-card" id="system-tenants-card" style="display:none;margin-top:20px;">
+              <div class="panel-title">System Tenants <span style="font-size:11px;color:var(--text-muted);font-weight:400;">— platform fixtures (default fallback + demo), not customer bakeries</span></div>
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Bakery Name</th>
+                      <th>Owner Email</th>
+                      <th>Plan</th>
+                      <th>Status</th>
+                      <th>Activity</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="system-tenants-table-body"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -899,13 +919,35 @@
         reqCard.style.display = 'none';
       }
 
-      // 2. Render Active & Suspended Bakeries
-      if (activeTenants.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No active tenants onboarded yet.</td></tr>`;
-        return;
+      // 2. Render Active & Suspended Bakeries — customer bakeries in the
+      // main list; system tenants get their own section below.
+      const customerTenants = activeTenants.filter(t => !isSystemTenant(t));
+      const systemTenants = activeTenants.filter(isSystemTenant);
+      tbody.innerHTML = customerTenants.length
+        ? customerTenants.map(tenantRowHtml).join('')
+        : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">No customer bakeries yet.</td></tr>`;
+      const sysCard = document.getElementById('system-tenants-card');
+      const sysBody = document.getElementById('system-tenants-table-body');
+      if (systemTenants.length) {
+        sysCard.style.display = 'block';
+        sysBody.innerHTML = systemTenants.map(tenantRowHtml).join('');
+      } else {
+        sysCard.style.display = 'none';
       }
+    }
 
-      tbody.innerHTML = activeTenants.map(t => {
+    // System tenants are platform fixtures created at boot — the default
+    // fallback tenant and the demo bakery. They are not customers, so
+    // they live in their own section, not in the Onboarded Bakeries list.
+    function isSystemTenant(t) {
+      return t.id === 'default-tenant-uuid'
+        || t.googleId === 'default-google-id'
+        || t.googleId === 'demo-google-id-bakeflow'
+        || t.email === 'default@bakeflow.com'
+        || t.email === 'demo@bakeflow.app';
+    }
+
+    function tenantRowHtml(t) {
         const isSuspended = t.status === 'suspended';
         const badgeClass = isSuspended ? 'badge-danger' : 'badge-success';
         const actionBtn = isSuspended
@@ -942,7 +984,6 @@
             </td>
           </tr>
         `;
-      }).join('');
     }
 
     async function approveTenant(id) {
