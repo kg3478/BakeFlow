@@ -101,6 +101,9 @@ Auth middleware checks `tenant.status === 'suspended'` on **every authenticated 
 ### Plan-Period Enforcement
 Auth middleware checks the tenant's `planExpiresAt` on every authenticated request. When a plan period end is recorded and has passed (an expired 30-day pilot, or a subscription that was not renewed), the request is rejected with `403` and code `PLAN_EXPIRED`, and the frontend shows the plan-choice wall. Tenants with `planExpiresAt = null` — every tenant onboarded before the Dec 2026 tier model — are never gated. (This replaced the old 60-day Free Beta rule, which keyed off `createdAt`.)
 
+### Tier Feature Gate (Ready Stock)
+Feature-level gating sits on top of the plan-period gate: every `/api/stock` route resolves the tenant's plan through the single plans config (`backend/config/plans.js`) and rejects a tenant on Tier 2 (Core) with `403` and code `TIER3_REQUIRED` — Ready Stock is the Tier 3 feature set. Pilots include all features by design, and grandfathered free tenants are not feature-gated.
+
 ### Onboarding Email Verification
 Self-serve onboarding requires an email OTP before a request can be submitted: 6-digit codes, 10-minute expiry, 5 attempts, 1-minute resend cooldown, stored SHA-256 hashed (code + email) and consumed on use — the approval queue therefore holds verified bakeries only.
 

@@ -388,8 +388,17 @@ router.get('/employees', async (req, res) => {
 // on every demo login, so the demo is safe to leave open.
 router.post('/demo', async (req, res) => {
   try {
-    // Use a fixed UUID for the demo tenant (stable across restarts)
-    const DEMO_TENANT_ID = process.env.DEMO_TENANT_ID || 'd0000000-0000-0000-0000-000000000001';
+    // Two demo views behind one endpoint: 'core' (Tier 2 — the home
+    // bakery, the original demo tenant) and 'live' (Tier 3 — a counter
+    // bakery with Ready Stock). Each is its own tenant with its own
+    // seed; both reset on every login.
+    const isLive = (req.body && req.body.view) === 'live';
+    const DEMO_TENANT_ID = isLive
+      ? (process.env.DEMO_LIVE_TENANT_ID || 'd0000000-0000-0000-0000-000000000002')
+      : (process.env.DEMO_TENANT_ID || 'd0000000-0000-0000-0000-000000000001');
+    const demoIdentity = isLive
+      ? { name: 'Demo Live Bakery', email: 'demo-live@bakeflow.app', googleId: 'demo-live-google-id-bakeflow' }
+      : { name: 'Demo Bakery', email: 'demo@bakeflow.app', googleId: 'demo-google-id-bakeflow' };
 
     // Ensure demo tenant exists (idempotent upsert)
     try {
@@ -398,9 +407,9 @@ router.post('/demo', async (req, res) => {
         update: {},
         create: {
           id: DEMO_TENANT_ID,
-          name: 'Demo Bakery',
-          email: 'demo@bakeflow.app',
-          googleId: 'demo-google-id-bakeflow',
+          name: demoIdentity.name,
+          email: demoIdentity.email,
+          googleId: demoIdentity.googleId,
           status: 'active',
           plan: 'free'
         }
@@ -410,12 +419,13 @@ router.post('/demo', async (req, res) => {
     }
 
     // Reset + re-seed demo data on every login (awaited so data is ready when JWT is returned)
-    await db._resetAndSeedDemoTenant(DEMO_TENANT_ID);
+    if (isLive) await db._resetAndSeedDemoLiveTenant(DEMO_TENANT_ID);
+    else await db._resetAndSeedDemoTenant(DEMO_TENANT_ID);
 
     const userPayload = {
       role: 'admin',
       name: 'Demo User',
-      email: 'demo@bakeflow.app',
+      email: demoIdentity.email,
       picture: '',
       tenantId: DEMO_TENANT_ID,
       userId: null,

@@ -163,6 +163,16 @@ const API = {
   softDeleteProduct(id) { return this._req(`/products/${id}`, { method: 'DELETE' }); },
   restoreProduct(id)    { return this._req(`/products/${id}/restore`, { method: 'POST' }); },
   hardDeleteProduct(id) { return this._req(`/products/${id}/hard`, { method: 'DELETE' }); },
+  updateProduct(id, data) { return this._req(`/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }); },
+
+  // ── Ready Stock (Tier 3) ──────────────────────────────────────
+  getStock()          { return this._req('/stock'); },
+  produceStock(data)  { return this._req('/stock/produce', { method: 'POST', body: JSON.stringify(data) }); },
+  cutBatch(id, data)  { return this._req(`/stock/${id}/cut`, { method: 'POST', body: JSON.stringify(data) }); },
+  writeOffBatch(id)   { return this._req(`/stock/${id}/write-off`, { method: 'POST', body: '{}' }); },
+  retailStockIn(data) { return this._req('/stock/retail/stock-in', { method: 'POST', body: JSON.stringify(data) }); },
+  recordReturn(data)  { return this._req('/stock/returns', { method: 'POST', body: JSON.stringify(data) }); },
+  getReturns()        { return this._req('/stock/returns'); },
 
   // ── Orders ────────────────────────────────────────────────────
   getOrders() { return this._req('/orders'); },

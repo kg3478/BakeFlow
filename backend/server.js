@@ -239,6 +239,7 @@ app.use('/api/settings',    require('./routes/settings'));
 app.use('/api/audit',       require('./routes/audit'));
 app.use('/api/customers',   require('./routes/customers'));
 app.use('/api/sales',       require('./routes/sales'));
+app.use('/api/stock',       require('./routes/stock'));
 app.use('/api/invoice',     require('./routes/invoice'));
 app.use('/api/admin',       require('./routes/admin'));
 app.use('/api/team',        require('./routes/team'));

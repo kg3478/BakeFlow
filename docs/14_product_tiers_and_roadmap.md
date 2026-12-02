@@ -43,10 +43,10 @@ Ingredient & packaging inventory with low-stock alerts · cost calculator (Simpl
 
 **Tier 1 improvement already built (3 Dec 2026):** the calculator now speaks plain words — "Batch Size" is **"How many pieces does this batch make?"** and servings moved into the cost breakdown as **"Serves how many people?"** above the per-serving cost. Labels and layout only; no formula or data changed.
 
-### Tier 3 — Live Bakery (next build)
+### Tier 3 — Live Bakery (built 3 Dec 2026)
 Everything in Tier 2, plus:
 
-**Ready Stock — finished-goods inventory (Phase 1, designed)**
+**Ready Stock — finished-goods inventory (Phase 1, built & tested 3 Dec 2026 — 34-check stock suite green; see docs/15)**
 - **Batch-based stock**: every production creates a batch with **quantity, production date, and an expiry date** from the product's shelf-life default (pastries 2 days, cakes 3–4, breads 1–2, cookies 15; overridable per batch). Shelf life makes a single stock number meaningless — batches are the honest unit.
 - **FEFO depletion** — invoices draw from the earliest-expiring batch first.
 - **Cut / convert** — 1 whole cake → 6 pastries in one action; cost inherited proportionally; the new batch's expiry is the *earlier* of the source batch's remaining life and the target's shelf life — cutting never resets the clock.
@@ -59,7 +59,7 @@ Everything in Tier 2, plus:
 
 **Returns — a live-bakery flow (owner, 3 Dec 2026)**
 - Counter sales come back; custom orders effectively do not — a home baker's goods are made to order, often personalised, and are not returnable in practice. That is why returns were deliberately deprioritised for Tier 2 and belong here in Tier 3.
-- A return is recorded against its invoice; a refund or credit adjusts the invoice total. The item's fate follows one rule: **sealed retail items restock; returned food never goes back on sale** — it is written off against its original batch with its cost recorded (the same wastage record the Insight ring will report on). A return never resets a batch's expiry, exactly as with cutting.
+- A return is recorded against its invoice, with the refund amount on the return record; the original invoice total is left intact for audit, and returned quantities are marked on its lines. The item's fate follows one rule: **sealed retail items restock; returned food never goes back on sale** — it is written off against its original batch with its cost recorded (the same wastage record the Insight ring will report on). A return never resets a batch's expiry, exactly as with cutting.
 
 **Not in the launch builds (owner's correction, 3 Dec 2026): collecting payments from a bakery's customers.** No payment-link-on-invoice feature and no per-bakery Razorpay integration in the core programme — for now, Razorpay exists in this plan for exactly one purpose: **selling BakeFlow itself to bakeries** — the ₹1 validation payment and Tier 2 / Tier 3 subscriptions, all into the owner's own Razorpay account (registered under BakeFlow and his name). Invoices keep their existing in-app payment-status handling. The customer-payments idea is a good one, though — the owner has placed it in the **Phase 2 Collections ring** (below), to be built when bakeries ask for it.
 
@@ -87,7 +87,7 @@ How bakeries pay for Tier 2 / Tier 3:
 
 ## Demo — one demo, feature views
 
-The public demo gains a **view dropdown** ("View BakeFlow as: Home Baker / Live Bakery") switching between seeded personas. The Live Bakery persona is seeded with the reference scenario — **2 pineapple cakes produced today (dated batches, shelf life set), 1 cut into 6 pastries** — so a prospect can be walked through production → cut → two invoices → expiry board in about ninety seconds, and can feel the Tier 3 difference the free pilot would give them for a month.
+The public demo offers **both tiers on the login page** — two Try Demo buttons (Home Bakery · Tier 2 / Live Bakery · Tier 3), each opening its own seeded demo tenant (built this way rather than as an in-app view dropdown: separate tenants keep the two datasets fully independent and reset cleanly per login). The Live Bakery demo is seeded with the reference scenario — **2 pineapple cakes produced today (dated batches, shelf life set), 1 cut into 6 pastries** — so a prospect can be walked through production → cut → two invoices → expiry board in about ninety seconds, and can feel the Tier 3 difference the free pilot would give them for a month.
 
 ---
 
@@ -97,7 +97,7 @@ The public demo gains a **view dropdown** ("View BakeFlow as: Home Baker / Live 
 
 1. ✅ Calculator plain-words simplification — built & tested 3 Dec 2026.
 2. ✅ Tier & subscription engine — built & tested 3 Dec 2026 (204 local checks green, incl. a new 32-check tier suite): 30-day all-features pilot from approval, plan-choice wall on expiry (with the launch pricing display), plan model rework, 5-bakery cap removed, admin plan controls (incl. the owner free-mode override), **email-OTP verification in onboarding**, and invoice sending by email. The ₹1 validation step joins at Build 4 with the rest of Razorpay billing.
-3. Ready Stock Phase 1 (Tier 3 core) + the Live Bakery demo persona.
+3. ✅ Ready Stock Phase 1 (Tier 3 core) + the Live Bakery demo persona — built & tested 3 Dec 2026 (248 local checks green, incl. the new 34-check stock suite): batch stock with FEFO depletion and per-line batch trace on invoices, cut/convert, expiry states + write-off with cost, retail register, returns (retail restocks, food writes off), the Tier 3 gate for Core tenants, and the two-view demo (Home Bakery / Live Bakery) with the pineapple scenario seeded. Full detail in docs/15.
 4. Razorpay subscription billing (needs owner's Razorpay keys + prices).
 5. Phase 2 rings, in the order real customers ask.
 

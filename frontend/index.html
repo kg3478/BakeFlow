@@ -29,8 +29,12 @@
       <div id="g-signin-btn" style="display:flex;justify-content:center;margin:24px 0 8px;"></div>
       <div class="auth-divider"><span>or</span></div>
       <button id="demo-login-btn" onclick="enterDemo()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border-radius:8px;border:1.5px dashed var(--bo-gold);background:rgba(196,154,60,0.06);color:var(--bo-gold-dark);font-size:13.5px;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;margin-bottom:4px;" onmouseover="this.style.background='rgba(196,154,60,0.13)'" onmouseout="this.style.background='rgba(196,154,60,0.06)'">
-        <span style="font-size:18px;">🧁</span>
-        <span>Try Demo — Full Access</span>
+        <span style="font-size:18px;">🏠</span>
+        <span>Try Demo — Home Bakery · Tier 2 · ₹999/mo</span>
+      </button>
+      <button id="demo-live-btn" onclick="enterDemo('live')" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border-radius:8px;border:1.5px dashed var(--bo-gold);background:rgba(196,154,60,0.06);color:var(--bo-gold-dark);font-size:13.5px;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;margin-bottom:4px;" onmouseover="this.style.background='rgba(196,154,60,0.13)'" onmouseout="this.style.background='rgba(196,154,60,0.06)'">
+        <span style="font-size:18px;">🏪</span>
+        <span>Try Demo — Live Bakery · Tier 3 · ₹1,999/mo</span>
       </button>
       <div style="font-size:11px;color:var(--bo-muted);text-align:center;margin-top:6px;letter-spacing:0.3px;">All features unlocked · Data resets each session · No sign-up needed</div>
       <div style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--bo-muted);">New bakery? <a href="/signup" style="color:var(--bo-gold-dark);font-weight:600;text-decoration:none;">Request access →</a></div>
@@ -162,6 +166,7 @@
     <div class="nav-section">Inventory</div>
     <div class="nav-item" onclick="navigate('materials')"><i class="ti ti-leaf"></i>Raw Materials</div>
     <div class="nav-item" onclick="navigate('products')"><i class="ti ti-package"></i>Product Catalog</div>
+    <div class="nav-item" onclick="navigate('readystock')"><i class="ti ti-box"></i>Ready Stock</div>
     <div class="nav-section">Sales</div>
     <div class="nav-item" onclick="navigate('sales')"><i class="ti ti-receipt"></i>New Invoice</div>
     <div class="nav-item" onclick="navigate('invoices')"><i class="ti ti-list"></i>All Invoices</div>
@@ -577,6 +582,18 @@
   </div>
   <div class="content">
     <div class="product-grid" id="product-catalog-grid"></div>
+  </div>
+</div>
+
+<!-- READY STOCK PAGE (Tier 3 — live finished-goods batches) -->
+<div id="page-readystock" class="hidden">
+  <div class="page-header">
+    <div class="page-title">Ready Stock <span style="font-size:12px;color:var(--bo-muted);font-weight:400;">— finished goods on the shelf, live</span></div>
+    <button class="btn btn-gold btn-sm" onclick="renderReadyStock()"><i class="ti ti-refresh"></i> Refresh</button>
+  </div>
+  <div class="content">
+    <div id="readystock-summary" style="margin-bottom:14px;"></div>
+    <div id="readystock-board"></div>
   </div>
 </div>
 

@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../sheets/sheetsClient');
 const enforceQuota = require('../middleware/quotaEnforcer');
 const mailer = require('../services/mailer');
+const stockEngine = require('../services/stockEngine');
 
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +29,16 @@ router.post('/', async (req, res) => {
   try {
     const e = emp(req);
     const invoiceNumber = await nextInvoiceNumber();
+    // Ready Stock (Tier 3): deplete finished-goods batches FEFO for any
+    // stock-tracked lines BEFORE the invoice is stored, so the stored
+    // items carry their batch allocations (the trace returns work
+    // against). Untracked lines are untouched — the legacy flow (manual
+    // ingredient deduction) still applies to them. Oversell never
+    // blocks: shortfalls are reported in the response so the UI warns.
+    let stockLines = [];
+    try {
+      stockLines = await stockEngine.depleteForSale(db.prisma, req.body.items || []);
+    } catch (stockErr) { console.error('[sales] Ready Stock depletion failed:', stockErr.message); }
     const item = {
       id: `sale-${Date.now()}`,
       invoiceNumber,
@@ -70,7 +81,13 @@ router.post('/', async (req, res) => {
       } catch(custErr) { console.error('Customer stat update failed:', custErr.message); }
     }
     await db.addLog('CREATE_SALE', `${invoiceNumber} | ${item.customerName} | ₹${item.totalAmount}`, e.name, e.email, 'SalesInvoice', item.id);
-    res.json(item);
+    res.json({
+      ...item,
+      stock: {
+        lines: stockLines,
+        shortfalls: stockLines.filter(l => l.shortfall > 0),
+      },
+    });
   } catch (err) {
     console.error('[sales] POST:', err.message);
     res.status(500).json({ error: err.message });

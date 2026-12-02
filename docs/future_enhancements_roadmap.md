@@ -39,6 +39,7 @@ The launch programme (see `14_product_tiers_and_roadmap.md`) ships the tier engi
 - **Saleable-yield costing** in the calculator (cost against what can actually be sold, not what was produced).
 - **Planned-vs-actual variance** for larger bakeries.
 - **Cosmetics noted in audits:** invoice-delete confirmation prompt, toast colour consistency, and the one observed ~85-second invoice scan (Gemini-side variance, 2 Dec 2026 — investigate only if it recurs).
+- **Returns and customer lifetime totals** (Build 3, 3 Dec 2026): a recorded return does not yet adjust the customer's `totalOrders`/`totalValue` — Build 3 deliberately keeps the original invoice intact for audit and records the refund on the return. Trigger: the Money ring, or the first bakery asking for customer-level refund reporting.
 
 ## 4. Considered and set aside
 

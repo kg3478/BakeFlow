@@ -153,7 +153,7 @@ Plans, prices and quotas live in one config (`backend/config/plans.js`). Quotas 
 
 ## Demo Mode
 
-The **Try Demo** button on the login page issues a demo session for a dedicated sample tenant — no password, no sign-up. On every demo login the sample data (ingredients, packaging, products, customers, invoices, saved calculations, settings) is wiped and reseeded, so each visitor starts from the same rich, clean bakery. Seeding is upsert-based and self-healing: a single bad row can never leave the demo empty.
+The login page offers **two demo views**, one per paid tier, each a dedicated sample tenant — no password, no sign-up. **Home Bakery (Tier 2)** is the original sample bakery; **Live Bakery (Tier 3)** is a counter bakery whose Ready Stock shelf is seeded with the pineapple scenario (2 cakes produced today, 1 cut into 6 pastries) plus a retail register. On every demo login the sample data (ingredients, packaging, products, customers, invoices, saved calculations, settings, stock batches) is wiped and reseeded, so each visitor starts from the same rich, clean bakery. Seeding is upsert-based and self-healing: a single bad row can never leave the demo empty.
 
 ---
 
@@ -221,6 +221,7 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**12. Testing & Quality**](./docs/12_testing_and_quality.md) | Testing & Reliability | Manual checklists, self-healing audits, test scripts |
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |
 | [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The three pricing tiers, Ready Stock design, email messaging, Razorpay subscription billing, committed build order |
+| [**15. Ready Stock**](./docs/15_ready_stock.md) | Tier 3 | Finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns |
 | [**Future Enhancements Roadmap**](./docs/future_enhancements_roadmap.md) | Product Strategy | Everything deliberately deferred: Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
 
 Check out the [Documentation Index & Visual Gallery](./docs/README.md) for full details and visual diagrams.

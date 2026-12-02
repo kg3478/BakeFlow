@@ -314,8 +314,44 @@ erDiagram
         float cost
         float sell
         float margin
+        boolean trackStock
+        float shelfLifeDays
+        boolean isRetail
+        float lowStockAt
         boolean deleted
         float deletedAt
+    }
+
+    STOCKBATCH {
+        string id PK
+        string tenantId FK
+        string productId FK
+        float qty
+        float qtyInitial
+        float unitCost
+        string producedDate
+        float producedAt
+        float expiresAt
+        string kind
+        string sourceBatchId
+        string status
+        float writtenOffQty
+        float writtenOffCost
+        boolean deleted
+        float deletedAt
+    }
+
+    SALERETURN {
+        string id PK
+        string tenantId FK
+        string invoiceId
+        string invoiceNumber
+        json items
+        float refundAmount
+        string date
+        float timestamp
+        string createdBy
+        string createdByEmail
     }
 
     ORDER {
@@ -419,6 +455,9 @@ erDiagram
     TENANT ||--o{ SETTING : "has"
     TENANT ||--o{ APIKEY : "has"
     TENANT ||--o{ USERSESSION : "has"
+    TENANT ||--o{ STOCKBATCH : "has"
+    TENANT ||--o{ SALERETURN : "has"
+    PRODUCT ||--o{ STOCKBATCH : "stocked as"
     USER ||--o{ USERSESSION : "creates"
     CUSTOMER ||--o{ SALESINVOICE : "referenced by"
 ```
@@ -434,4 +473,6 @@ erDiagram
 | Composite PK on Setting (key, tenantId) | Simpler upsert pattern; one setting per key per tenant |
 | invoiceNumber unique per tenant | Supports sequential invoice numbering scoped to bakery |
 | Quotas via AuditLog count | No separate counter table needed; naturally self-auditing |
+| Finished goods as batches (StockBatch), not a product stock number | Shelf life differs per production run; FEFO depletion, cut/convert and expiry write-offs all need the batch as the unit. Invoice lines carry their batch allocations as JSON (same pattern as items) |
+| Returns as their own record (SaleReturn); invoice total never mutated | The original invoice stays audit-true; refunds and returned quantities are recorded alongside it |
 | Self-healing customer stats | Customer.totalOrders/totalValue re-calculated on every GET to fix any historical mismatches |

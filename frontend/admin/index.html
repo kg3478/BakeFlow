@@ -943,8 +943,10 @@
       return t.id === 'default-tenant-uuid'
         || t.googleId === 'default-google-id'
         || t.googleId === 'demo-google-id-bakeflow'
+        || t.googleId === 'demo-live-google-id-bakeflow'
         || t.email === 'default@bakeflow.com'
-        || t.email === 'demo@bakeflow.app';
+        || t.email === 'demo@bakeflow.app'
+        || t.email === 'demo-live@bakeflow.app';
     }
 
     function tenantRowHtml(t) {

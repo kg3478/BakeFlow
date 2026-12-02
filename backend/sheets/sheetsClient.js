@@ -13,6 +13,8 @@ const MODEL_MAPPING = {
   AuditLog:      'auditLog',
   Customers:     'customer',
   SalesInvoices: 'salesInvoice',
+  StockBatches:  'stockBatch',
+  SaleReturns:   'saleReturn',
   Staff:         'user'
 };
 
@@ -224,6 +226,26 @@ class SheetsClient {
 
     // Seed demo tenant data (idempotent)
     await this._seedDemoTenant(demoTenantId);
+
+    // Ensure the Tier 3 (live bakery) demo tenant exists + is seeded
+    const liveDemoTenantId = process.env.DEMO_LIVE_TENANT_ID || 'd0000000-0000-0000-0000-000000000002';
+    try {
+      await basePrisma.tenant.upsert({
+        where: { googleId: 'demo-live-google-id-bakeflow' },
+        update: {},
+        create: {
+          id: liveDemoTenantId,
+          name: 'Demo Live Bakery',
+          googleId: 'demo-live-google-id-bakeflow',
+          email: 'demo-live@bakeflow.app',
+          status: 'active',
+          plan: 'free'
+        }
+      });
+      await this._seedDemoLiveTenant(liveDemoTenantId);
+    } catch (e) {
+      console.warn('[Init] Could not create live demo tenant:', e.message);
+    }
   }
 
   async _seedDefaults() {
@@ -320,35 +342,7 @@ class SheetsClient {
   // the rest of the seed down with it.
   async _seedDemoTenant(demoTenantId) {
     try {
-      console.log('  📋 Seeding demo ingredients...');
-      for (const item of DEFAULT_INGREDIENTS) {
-        const history = [{ date: item.updated || new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
-        const data = {
-          id: `demo-${item.id}`,
-          tenantId: demoTenantId,
-          name: item.name, cat: item.cat, unit: item.unit,
-          rate: item.rate, updated: new Date().toLocaleDateString('en-IN'),
-          rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
-          deleted: false, deletedAt: null
-        };
-        try { await this.prisma.ingredient.upsert({ where: { id: data.id }, create: data, update: data }); }
-        catch (e) { console.warn('  [Demo Seed] ingredient', data.id, 'failed:', e.message); }
-      }
-
-      console.log('  📦 Seeding demo packaging...');
-      for (const item of DEFAULT_PACKAGING) {
-        const history = [{ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
-        const data = {
-          id: `demo-${item.id}`,
-          tenantId: demoTenantId,
-          name: item.name, type: item.type, size: item.size,
-          rate: item.rate, vendor: item.vendor,
-          rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
-          deleted: false, deletedAt: null
-        };
-        try { await this.prisma.packaging.upsert({ where: { id: data.id }, create: data, update: data }); }
-        catch (e) { console.warn('  [Demo Seed] packaging', data.id, 'failed:', e.message); }
-      }
+      await this._seedIngredientsAndPackaging(demoTenantId, 'demo-');
 
       console.log('  🛒 Seeding demo products...');
       for (const item of DEFAULT_PRODUCTS) {
@@ -363,22 +357,7 @@ class SheetsClient {
         catch (e) { console.warn('  [Demo Seed] product', data.id, 'failed:', e.message); }
       }
 
-      // Settings use a (key, tenantId) compound key, so they can never collide
-      // across tenants — create-if-missing is safe and preserves any values a
-      // demo visitor has saved when the server restarts.
-      const setHasLabour = await this.prisma.setting.findUnique({
-        where: { key_tenantId: { key: 'labour', tenantId: demoTenantId } }
-      });
-      if (!setHasLabour) {
-        await this.prisma.setting.create({ data: { key: 'labour', tenantId: demoTenantId, value: DEFAULT_LABOUR } });
-      }
-
-      const setHasOverhead = await this.prisma.setting.findUnique({
-        where: { key_tenantId: { key: 'overhead', tenantId: demoTenantId } }
-      });
-      if (!setHasOverhead) {
-        await this.prisma.setting.create({ data: { key: 'overhead', tenantId: demoTenantId, value: DEFAULT_OVERHEAD } });
-      }
+      await this._seedSettings(demoTenantId);
 
       // Seed sample customers
       const custCount = await this.prisma.customer.count({ where: { tenantId: demoTenantId } });
@@ -511,6 +490,8 @@ class SheetsClient {
       try { await this.prisma.userSession.deleteMany({ where: { user: { tenantId: demoTenantId } } }); } catch(e) {}
       try { await this.prisma.user.deleteMany({ where: { tenantId: demoTenantId } }); } catch(e) {}
       await this.prisma.auditLog.deleteMany({ where: { tenantId: demoTenantId } });
+      await this.prisma.saleReturn.deleteMany({ where: { tenantId: demoTenantId } });
+      await this.prisma.stockBatch.deleteMany({ where: { tenantId: demoTenantId } });
       await this.prisma.salesInvoice.deleteMany({ where: { tenantId: demoTenantId } });
       await this.prisma.customer.deleteMany({ where: { tenantId: demoTenantId } });
       await this.prisma.order.deleteMany({ where: { tenantId: demoTenantId } });
@@ -524,6 +505,189 @@ class SheetsClient {
       console.warn('[Demo Reset] Failed:', err.message);
       // Fall back to seed only (don't crash login on reset failure)
       await this._seedDemoTenant(demoTenantId);
+    }
+  }
+
+  // Shared by both demo tenants: the default ingredient + packaging
+  // catalogues, under a per-tenant id prefix (ids are global, so the
+  // two demos must never share one).
+  async _seedIngredientsAndPackaging(tenantId, prefix) {
+    console.log('  📋 Seeding demo ingredients...');
+    for (const item of DEFAULT_INGREDIENTS) {
+      const history = [{ date: item.updated || new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
+      const data = {
+        id: `${prefix}${item.id}`,
+        tenantId,
+        name: item.name, cat: item.cat, unit: item.unit,
+        rate: item.rate, updated: new Date().toLocaleDateString('en-IN'),
+        rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
+        deleted: false, deletedAt: null
+      };
+      try { await this.prisma.ingredient.upsert({ where: { id: data.id }, create: data, update: data }); }
+      catch (e) { console.warn('  [Demo Seed] ingredient', data.id, 'failed:', e.message); }
+    }
+
+    console.log('  📦 Seeding demo packaging...');
+    for (const item of DEFAULT_PACKAGING) {
+      const history = [{ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate: 0, newRate: item.rate }];
+      const data = {
+        id: `${prefix}${item.id}`,
+        tenantId,
+        name: item.name, type: item.type, size: item.size,
+        rate: item.rate, vendor: item.vendor,
+        rateHistory: history, stockQty: item.stockQty || 0, minAlert: item.minAlert || 0,
+        deleted: false, deletedAt: null
+      };
+      try { await this.prisma.packaging.upsert({ where: { id: data.id }, create: data, update: data }); }
+      catch (e) { console.warn('  [Demo Seed] packaging', data.id, 'failed:', e.message); }
+    }
+  }
+
+  // Settings use a (key, tenantId) compound key, so they can never
+  // collide across tenants — create-if-missing is safe and preserves
+  // any values a demo visitor has saved when the server restarts.
+  async _seedSettings(tenantId) {
+    const setHasLabour = await this.prisma.setting.findUnique({
+      where: { key_tenantId: { key: 'labour', tenantId } }
+    });
+    if (!setHasLabour) {
+      await this.prisma.setting.create({ data: { key: 'labour', tenantId, value: DEFAULT_LABOUR } });
+    }
+    const setHasOverhead = await this.prisma.setting.findUnique({
+      where: { key_tenantId: { key: 'overhead', tenantId } }
+    });
+    if (!setHasOverhead) {
+      await this.prisma.setting.create({ data: { key: 'overhead', tenantId, value: DEFAULT_OVERHEAD } });
+    }
+  }
+
+  // Tier 3 demo — a counter ("live") bakery whose shelf tells the
+  // Ready Stock story: this morning the baker made 2 pineapple cakes,
+  // cut one into 6 pastries and kept one whole. Retail register items
+  // (candles, poppers, toppers) sit alongside, one already low.
+  async _seedDemoLiveTenant(liveTenantId) {
+    try {
+      const DAY = 86400000;
+      const now = Date.now();
+      const today = new Date(now).toLocaleDateString('en-IN');
+
+      await this._seedIngredientsAndPackaging(liveTenantId, 'demolive-');
+      await this._seedSettings(liveTenantId);
+
+      console.log('  🛒 Seeding live-demo products...');
+      const margin = (cost, sell) => cost > 0 ? Math.round(((sell - cost) / cost) * 100) : 0;
+      const liveProducts = [
+        { id: 'demolive-prod-pineapple-cake', name: 'Pineapple Cake', cat: 'Cakes', emoji: '🍍', cost: 400, sell: 1100, trackStock: true, shelfLifeDays: 3, lowStockAt: 2 },
+        { id: 'demolive-prod-pineapple-pastry', name: 'Pineapple Pastry', cat: 'Pastries', emoji: '🧁', cost: 67, sell: 180, trackStock: true, shelfLifeDays: 2, lowStockAt: 4 },
+        { id: 'demolive-prod-cookies', name: 'Choco Chip Cookies', cat: 'Cookies', emoji: '🍪', cost: 60, sell: 150, trackStock: true, shelfLifeDays: 15, lowStockAt: 6 },
+        { id: 'demolive-prod-candles', name: 'Birthday Candles', cat: 'Retail', emoji: '🕯️', cost: 10, sell: 25, trackStock: true, isRetail: true, lowStockAt: 10 },
+        { id: 'demolive-prod-poppers', name: 'Party Poppers', cat: 'Retail', emoji: '🎉', cost: 15, sell: 40, trackStock: true, isRetail: true, lowStockAt: 10 },
+        { id: 'demolive-prod-topper', name: 'Cake Topper', cat: 'Retail', emoji: '🎂', cost: 45, sell: 120, trackStock: true, isRetail: true, lowStockAt: 5 },
+        { id: 'demolive-prod-redvelvet', name: 'Red Velvet Cake', cat: 'Cakes', emoji: '❤️', cost: 550, sell: 1400 },
+        { id: 'demolive-prod-cupcake', name: 'Vanilla Cupcake', cat: 'Cupcakes', emoji: '🧁', cost: 45, sell: 120 },
+      ];
+      for (const p of liveProducts) {
+        const data = {
+          id: p.id, tenantId: liveTenantId,
+          name: p.name, cat: p.cat, emoji: p.emoji,
+          cost: p.cost, sell: p.sell, margin: margin(p.cost, p.sell),
+          trackStock: !!p.trackStock, shelfLifeDays: p.shelfLifeDays ?? null,
+          isRetail: !!p.isRetail, lowStockAt: p.lowStockAt ?? null,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.product.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Live Demo Seed] product', data.id, 'failed:', e.message); }
+      }
+
+      console.log('  📦 Seeding live-demo stock batches...');
+      const liveBatches = [
+        // The pineapple scenario: 2 cakes made today, 1 already cut.
+        { id: 'demolive-batch-cake', productId: 'demolive-prod-pineapple-cake', qty: 1, qtyInitial: 2, unitCost: 400, producedAt: now, expiresAt: now + 3 * DAY, kind: 'produced', sourceBatchId: null },
+        { id: 'demolive-batch-pastry', productId: 'demolive-prod-pineapple-pastry', qty: 6, qtyInitial: 6, unitCost: 66.67, producedAt: now, expiresAt: now + 2 * DAY, kind: 'cut', sourceBatchId: 'demolive-batch-cake' },
+        { id: 'demolive-batch-cookies', productId: 'demolive-prod-cookies', qty: 12, qtyInitial: 12, unitCost: 60, producedAt: now - DAY, expiresAt: now + 14 * DAY, kind: 'produced', sourceBatchId: null },
+        { id: 'demolive-batch-candles', productId: 'demolive-prod-candles', qty: 48, qtyInitial: 48, unitCost: 10, producedAt: now - 2 * DAY, expiresAt: null, kind: 'retail', sourceBatchId: null },
+        { id: 'demolive-batch-poppers', productId: 'demolive-prod-poppers', qty: 25, qtyInitial: 25, unitCost: 15, producedAt: now - 2 * DAY, expiresAt: null, kind: 'retail', sourceBatchId: null },
+        { id: 'demolive-batch-topper', productId: 'demolive-prod-topper', qty: 4, qtyInitial: 4, unitCost: 45, producedAt: now - 2 * DAY, expiresAt: null, kind: 'retail', sourceBatchId: null },
+      ];
+      for (const b of liveBatches) {
+        const data = {
+          ...b, tenantId: liveTenantId,
+          producedDate: new Date(b.producedAt).toLocaleDateString('en-IN'),
+          status: 'active', writtenOffQty: 0, writtenOffCost: 0,
+          deleted: false, deletedAt: null
+        };
+        try { await this.prisma.stockBatch.upsert({ where: { id: data.id }, create: data, update: data }); }
+        catch (e) { console.warn('  [Live Demo Seed] batch', data.id, 'failed:', e.message); }
+      }
+
+      // Customers + one saved costing (Pineapple Cake) so "Mark as
+      // Produced" works end to end in this demo.
+      const custCount = await this.prisma.customer.count({ where: { tenantId: liveTenantId } });
+      if (custCount === 0) {
+        const demoCustomers = [
+          { id: 'demolive-cust-1', name: 'Sneha Kulkarni', phone: '9822011223', email: 'sneha@example.com', city: 'Pune', address: '3, FC Road, Pune', notes: 'Counter regular', totalOrders: 12, totalValue: 5400, lastOrderDate: today, createdAt: today },
+          { id: 'demolive-cust-2', name: 'Arjun Patel', phone: '9898044556', email: 'arjun@example.com', city: 'Ahmedabad', address: '21, CG Road, Ahmedabad', notes: '', totalOrders: 4, totalValue: 2350, lastOrderDate: today, createdAt: today },
+        ];
+        for (const c of demoCustomers) {
+          const data = { ...c, tenantId: liveTenantId, deleted: false, deletedAt: null };
+          try { await this.prisma.customer.upsert({ where: { id: data.id }, create: data, update: data }); }
+          catch (e) { console.warn('  [Live Demo Seed] customer', data.id, 'failed:', e.message); }
+        }
+      }
+      const orderCount = await this.prisma.order.count({ where: { tenantId: liveTenantId } });
+      if (orderCount === 0) {
+        const orderData = {
+          id: 'demolive-order-1',
+          name: 'Pineapple Cake',
+          category: 'cake',
+          date: today,
+          timestamp: now - 3600000,
+          batchSize: 1,
+          ingredients: [
+            { name: 'All-Purpose Flour', qty: 250, unit: 'g' },
+            { name: 'Amul Butter Unsalted', qty: 125, unit: 'g' },
+            { name: 'Sugar (Fine)', qty: 200, unit: 'g' },
+            { name: 'Fresh Cream (25% fat)', qty: 0.3, unit: 'litre' },
+          ],
+          packaging: [],
+          decorations: [],
+          summary: { totalCost: 400, sellingPrice: 1100, profitPct: 63.6 }
+        };
+        try {
+          await this.prisma.order.upsert({
+            where: { id: 'demolive-order-1' },
+            create: { id: 'demolive-order-1', tenantId: liveTenantId, name: 'Pineapple Cake', category: 'cake', date: today, timestamp: now - 3600000, orderData, deleted: false, deletedAt: null },
+            update: { orderData },
+          });
+        } catch (e) { console.warn('  [Live Demo Seed] order failed:', e.message); }
+      }
+    } catch (err) {
+      console.warn('[Live Demo Seed] Failed:', err.message);
+    }
+  }
+
+  // Reset the Tier 3 demo tenant — same contract as the core demo:
+  // wipe everything and re-seed on every live-demo login.
+  async _resetAndSeedDemoLiveTenant(liveTenantId) {
+    try {
+      console.log('🔄 Resetting live demo tenant data...');
+      try { await this.prisma.userSession.deleteMany({ where: { user: { tenantId: liveTenantId } } }); } catch(e) {}
+      try { await this.prisma.user.deleteMany({ where: { tenantId: liveTenantId } }); } catch(e) {}
+      await this.prisma.auditLog.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.saleReturn.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.stockBatch.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.salesInvoice.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.customer.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.order.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.product.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.packaging.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.ingredient.deleteMany({ where: { tenantId: liveTenantId } });
+      await this.prisma.setting.deleteMany({ where: { tenantId: liveTenantId } });
+      console.log('  🗑️  Live demo data cleared. Re-seeding...');
+      await this._seedDemoLiveTenant(liveTenantId);
+    } catch (err) {
+      console.warn('[Live Demo Reset] Failed:', err.message);
+      await this._seedDemoLiveTenant(liveTenantId);
     }
   }
 

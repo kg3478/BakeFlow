@@ -545,6 +545,7 @@ function navigate(page) {
       n.classList.add('active');
   });
   if (page === 'products')     renderProductCatalog();
+  if (page === 'readystock')   renderReadyStock();
   if (page === 'materials')    renderMaterialsMaster();
   if (page === 'reports')      renderReports();
   if (page === 'dashboard')    { renderDashboardTable(); loadDashboardData(); }
@@ -600,11 +601,13 @@ function renderProductCatalog() {
       <div class="pc-cat">${esc(p.cat)}</div>
       <div class="pc-price">Cost: ₹${p.cost} → Sell: ₹${p.sell}</div>
       <div class="pc-margin">Markup: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${Math.round((p.sell - p.cost) * 100) / 100}</span></div>
+      ${p.trackStock ? `<div style="margin-top:6px;"><span class="badge badge-info">${p.isRetail ? '🛍️ Retail item' : '📦 Ready Stock'}</span>${p.shelfLifeDays ? `<span style="font-size:11px;color:var(--bo-muted);"> · shelf life ${p.shelfLifeDays}d</span>` : ''}</div>` : ''}
       <div style="display:flex;gap:6px;margin-top:10px;">
         ${isDeleted
           ? `<button class="btn btn-sm btn-success-solid" style="flex:1;justify-content:center;" onclick="restoreCatalogProduct(${realIdx})"><i class="ti ti-restore"></i> Restore</button>
              <button class="btn btn-sm btn-danger-solid" onclick="hardDeleteCatalogProduct(${realIdx})" title="Permanently Delete"><i class="ti ti-trash-x"></i></button>`
-          : `<button class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="softDeleteCatalogProduct(${realIdx})"><i class="ti ti-trash"></i> Delete</button>`
+          : `<button class="btn btn-sm" style="margin-left:auto;" onclick="showEditProduct(${realIdx})"><i class="ti ti-edit"></i> Edit</button>
+             <button class="btn btn-sm btn-danger" onclick="softDeleteCatalogProduct(${realIdx})"><i class="ti ti-trash"></i> Delete</button>`
         }
       </div>
     </div>`;
@@ -1571,6 +1574,14 @@ function showAddProduct() {
           <div class="form-group"><label class="form-label required">Selling Price (₹)</label><input type="number" id="new-prod-sell" required min="0" step="0.01" value="${calcSell}"></div>
         </div>
         ${batchNote}
+        <div style="border:1px solid var(--bo-border);border-radius:8px;padding:10px 12px;margin-top:10px;">
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:500;"><input type="checkbox" id="new-prod-track"> 📦 Track ready stock for this product <span style="color:var(--bo-muted);font-weight:400;">(Tier 3 — live finished-goods batches)</span></label>
+          <div class="form-row" style="margin-top:8px;">
+            <div class="form-group"><label class="form-label">Shelf life (days)</label><input type="number" id="new-prod-shelf" min="0" step="0.5" placeholder="e.g. 3"></div>
+            <div class="form-group"><label class="form-label">Low-stock alert at</label><input type="number" id="new-prod-low" min="0" step="1" placeholder="e.g. 5"></div>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;"><input type="checkbox" id="new-prod-retail"> 🛍️ This is a retail item (bought-in merchandise — candles, toppers…)</label>
+        </div>
         <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;margin-top:10px;"><i class="ti ti-plus"></i> Add Product to Catalog</button>
       </form>
     </div>`);
@@ -1590,8 +1601,12 @@ async function saveNewCatalogProduct(e) {
   var emoji = document.getElementById('new-prod-emoji').value;
   var cost  = parseFloat(document.getElementById('new-prod-cost').value) || 0;
   var sell  = parseFloat(document.getElementById('new-prod-sell').value) || 0;
+  var trackStock = !!document.getElementById('new-prod-track')?.checked;
+  var isRetail   = !!document.getElementById('new-prod-retail')?.checked;
+  var shelfLifeDays = parseFloat(document.getElementById('new-prod-shelf')?.value) || null;
+  var lowStockAt    = document.getElementById('new-prod-low')?.value === '' ? null : (parseFloat(document.getElementById('new-prod-low')?.value) || null);
   try {
-    var saved = await API.addProduct({ name, cat, emoji, cost, sell });
+    var saved = await API.addProduct({ name, cat, emoji, cost, sell, trackStock, isRetail, shelfLifeDays, lowStockAt });
     catalogProducts.push(saved);
     // Feedback first: close + toast must never be blocked by a render error.
     closeModalBtn();
@@ -1603,6 +1618,348 @@ async function saveNewCatalogProduct(e) {
   } finally {
     _savingCatalogProduct = false;
   }
+}
+
+function showEditProduct(idx) {
+  var p = catalogProducts[idx];
+  if (!p) return;
+  openModal(`
+    <div class="modal-header"><h3>Edit Product</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form id="edit-prod-form" onsubmit="saveEditProduct(event, ${idx})">
+        <div class="form-group"><label class="form-label required">Product Name</label><input type="text" id="edit-prod-name" required value="${esc(p.name)}"></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label required">Category</label><input type="text" id="edit-prod-cat" required value="${esc(p.cat || '')}"></div>
+          <div class="form-group"><label class="form-label required">Emoji Icon</label><input type="text" id="edit-prod-emoji" required value="${esc(p.emoji || '🎂')}" style="text-align:center;font-size:18px;"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label required">Cost Price (₹)</label><input type="number" id="edit-prod-cost" required min="0" step="0.01" value="${p.cost}"></div>
+          <div class="form-group"><label class="form-label required">Selling Price (₹)</label><input type="number" id="edit-prod-sell" required min="0" step="0.01" value="${p.sell}"></div>
+        </div>
+        <div style="border:1px solid var(--bo-border);border-radius:8px;padding:10px 12px;margin-top:6px;">
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:500;"><input type="checkbox" id="edit-prod-track" ${p.trackStock ? 'checked' : ''}> 📦 Track ready stock for this product <span style="color:var(--bo-muted);font-weight:400;">(Tier 3)</span></label>
+          <div class="form-row" style="margin-top:8px;">
+            <div class="form-group"><label class="form-label">Shelf life (days)</label><input type="number" id="edit-prod-shelf" min="0" step="0.5" value="${p.shelfLifeDays ?? ''}" placeholder="e.g. 3"></div>
+            <div class="form-group"><label class="form-label">Low-stock alert at</label><input type="number" id="edit-prod-low" min="0" step="1" value="${p.lowStockAt ?? ''}" placeholder="e.g. 5"></div>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px;"><input type="checkbox" id="edit-prod-retail" ${p.isRetail ? 'checked' : ''}> 🛍️ Retail item (bought-in merchandise)</label>
+        </div>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;margin-top:10px;">Save Changes</button>
+      </form>
+    </div>`);
+}
+
+async function saveEditProduct(e, idx) {
+  e.preventDefault();
+  var p = catalogProducts[idx];
+  if (!p) return;
+  var data = {
+    name: document.getElementById('edit-prod-name').value,
+    cat: document.getElementById('edit-prod-cat').value,
+    emoji: document.getElementById('edit-prod-emoji').value,
+    cost: parseFloat(document.getElementById('edit-prod-cost').value) || 0,
+    sell: parseFloat(document.getElementById('edit-prod-sell').value) || 0,
+    trackStock: !!document.getElementById('edit-prod-track').checked,
+    isRetail: !!document.getElementById('edit-prod-retail').checked,
+    shelfLifeDays: parseFloat(document.getElementById('edit-prod-shelf').value) || null,
+    lowStockAt: document.getElementById('edit-prod-low').value === '' ? null : (parseFloat(document.getElementById('edit-prod-low').value) || null),
+  };
+  try {
+    var saved = await API.updateProduct(p.id, data);
+    catalogProducts[idx] = { ...p, ...saved };
+    closeModalBtn();
+    showToast('Product updated!');
+    renderProductCatalog();
+  } catch (err) { showToast('Update failed: ' + err.message, true); }
+}
+
+// ── Ready Stock (Tier 3) ──────────────────────────────────────
+var readyStockData = null;
+
+function normNameStr(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]/g, '').trim(); }
+
+function stockStateChip(b) {
+  if (b.status === 'written_off') return '<span class="badge" style="background:#eee;color:#777;">Written off</span>';
+  if (b.state === 'expired') return '<span class="badge badge-rose">⛔ Expired</span>';
+  if (b.state === 'expiring') return '<span class="badge badge-gold">⏰ Expiring soon</span>';
+  return '<span class="badge badge-green">Fresh</span>';
+}
+
+async function renderReadyStock() {
+  var board = document.getElementById('readystock-board');
+  var summary = document.getElementById('readystock-summary');
+  if (!board) return;
+  board.innerHTML = '<p style="color:var(--bo-muted);">Loading…</p>';
+  try {
+    readyStockData = await API.getStock();
+  } catch (e) {
+    summary.innerHTML = '';
+    board.innerHTML = (e.message || '').includes('Tier 3')
+      ? `<div style="text-align:center;padding:40px;color:var(--bo-muted);"><i class="ti ti-box" style="font-size:40px;opacity:0.3;display:block;margin-bottom:12px;"></i>Ready Stock is part of <strong>Tier 3 — Live Bakery</strong>. It tracks finished goods in live batches: production, expiry, cutting cakes into pastries, and counter sales.<br>Your current plan is Tier 2 — Core.</div>`
+      : `<p style="color:var(--bo-danger);">Could not load ready stock: ${esc(e.message)}</p>`;
+    return;
+  }
+  var s = readyStockData.summary || {};
+  summary.innerHTML = [
+    s.expiredCount ? `<span class="badge badge-rose" style="font-size:12px;padding:5px 10px;">⛔ ${s.expiredCount} expired batch${s.expiredCount === 1 ? '' : 'es'} — ₹${s.expiredCost} of stock to write off</span>` : '',
+    s.expiringCount ? `<span class="badge badge-gold" style="font-size:12px;padding:5px 10px;">⏰ ${s.expiringCount} batch${s.expiringCount === 1 ? '' : 'es'} expiring within a day</span>` : '',
+  ].filter(Boolean).join(' ');
+  if (!readyStockData.products.length) {
+    board.innerHTML = `<div style="text-align:center;padding:40px;color:var(--bo-muted);"><i class="ti ti-box" style="font-size:40px;opacity:0.3;display:block;margin-bottom:12px;"></i>No products are stock-tracked yet.<br>Open the Product Catalog, Edit a product and turn on <strong>Track ready stock</strong> — then produce your first batch here.</div>`;
+    return;
+  }
+  board.innerHTML = readyStockData.products.map(function(entry) {
+    var p = entry.product;
+    var rows = entry.batches.map(function(b) {
+      var isOff = b.status === 'written_off';
+      return `<tr style="${isOff ? 'opacity:0.55;' : ''}">
+        <td style="font-size:12px;">${esc(b.producedDate)}${b.kind === 'cut' ? ' <span class="badge badge-info">cut</span>' : ''}${b.kind === 'retail' ? ' <span class="badge badge-info">retail</span>' : ''}</td>
+        <td>${b.qty} <span style="color:var(--bo-muted);font-size:11px;">/ ${b.qtyInitial}</span>${b.writtenOffQty ? `<div style="font-size:11px;color:var(--bo-danger);">wrote off ${b.writtenOffQty} (₹${b.writtenOffCost})</div>` : ''}</td>
+        <td style="font-size:12px;">₹${b.unitCost}</td>
+        <td style="font-size:12px;">${b.expiresAt ? new Date(b.expiresAt).toLocaleDateString('en-IN') : '—'}</td>
+        <td>${stockStateChip(b)}</td>
+        <td><div style="display:flex;gap:4px;">
+          ${!isOff && b.qty > 0 && !p.isRetail ? `<button class="btn btn-sm" onclick="showCutModal('${b.id}', '${p.id}', ${b.qty})" title="Cut into another product"><i class="ti ti-cut"></i> Cut…</button>` : ''}
+          ${!isOff && b.qty > 0 ? `<button class="btn btn-sm btn-danger" onclick="writeOffBatchUI('${b.id}', '${esc(p.name)}')" title="Write off (spoiled / expired)"><i class="ti ti-trash"></i> Write off</button>` : ''}
+        </div></td>
+      </tr>`;
+    }).join('');
+    return `<div class="panel-card" style="margin-bottom:14px;padding:16px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:22px;">${esc(p.emoji || '🎂')}</span>
+        <strong style="font-size:16px;">${esc(p.name)}</strong>
+        <span class="badge badge-info">${p.isRetail ? 'Retail' : esc(p.cat || '')}</span>
+        <span style="font-size:14px;">On shelf: <strong>${entry.available}</strong></span>
+        ${entry.lowStock ? '<span class="badge badge-gold">⚠️ Low stock</span>' : ''}
+        ${entry.expiredQty ? `<span class="badge badge-rose">${entry.expiredQty} expired</span>` : ''}
+        <span style="margin-left:auto;">
+          ${p.isRetail
+            ? `<button class="btn btn-sm btn-gold" onclick="showStockInModal('${p.id}')"><i class="ti ti-plus"></i> Stock in</button>`
+            : `<button class="btn btn-sm btn-gold" onclick="showProduceModal('${p.id}')"><i class="ti ti-plus"></i> Produce</button>`}
+        </span>
+      </div>
+      ${entry.batches.length ? `<table style="margin-top:10px;"><thead><tr><th>Produced</th><th>Qty left</th><th>Unit cost</th><th>Expires</th><th>State</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>` : '<p style="color:var(--bo-muted);font-size:13px;margin-top:8px;">No batches yet.</p>'}
+    </div>`;
+  }).join('');
+}
+
+function rsProduct(productId) {
+  return readyStockData ? readyStockData.products.find(e => e.product.id === productId) : null;
+}
+
+function showProduceModal(productId) {
+  var entry = rsProduct(productId);
+  if (!entry) return;
+  var p = entry.product;
+  var today = new Date().toISOString().slice(0, 10);
+  openModal(`
+    <div class="modal-header"><h3>Produce — ${esc(p.name)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form onsubmit="submitProduce(event, '${p.id}')">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label required">Quantity made</label><input type="number" id="prod-qty" required min="0.01" step="any" value="1"></div>
+          <div class="form-group"><label class="form-label">Unit cost (₹)</label><input type="number" id="prod-cost" min="0" step="0.01" value="${p.cost || 0}"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Production date</label><input type="date" id="prod-date" value="${today}"></div>
+          <div class="form-group"><label class="form-label">Shelf life (days)</label><input type="number" id="prod-shelf" min="0" step="0.5" value="${p.shelfLifeDays ?? ''}" placeholder="Default for ${esc(p.cat || 'this type')}"></div>
+        </div>
+        <p style="font-size:12px;color:var(--bo-muted);">Tip: to also deduct the recipe's ingredients, use <strong>Mark as Produced</strong> on the saved costing in Saved Orders.</p>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;">Add batch to shelf</button>
+      </form>
+    </div>`);
+}
+
+async function submitProduce(e, productId) {
+  e.preventDefault();
+  try {
+    var shelf = parseFloat(document.getElementById('prod-shelf').value);
+    await API.produceStock({
+      productId,
+      qty: parseFloat(document.getElementById('prod-qty').value) || 0,
+      unitCost: parseFloat(document.getElementById('prod-cost').value) || 0,
+      producedDate: document.getElementById('prod-date').value || undefined,
+      shelfLifeDays: isNaN(shelf) ? undefined : shelf,
+    });
+    closeModalBtn();
+    showToast('✅ Batch added to ready stock!');
+    renderReadyStock();
+  } catch (err) { showToast('Produce failed: ' + err.message, true); }
+}
+
+function showCutModal(batchId, productId, maxQty) {
+  var targets = (readyStockData ? readyStockData.products : [])
+    .filter(en => !en.product.isRetail && en.product.id !== productId)
+    .map(en => `<option value="${en.product.id}">${esc(en.product.name)}</option>`).join('');
+  if (!targets) { showToast('No other stock-tracked product to cut into. Add one in the Product Catalog first.', true); return; }
+  openModal(`
+    <div class="modal-header"><h3>Cut into pieces</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form onsubmit="submitCut(event, '${batchId}')">
+        <div class="form-group"><label class="form-label required">Turn into</label><select id="cut-target" class="form-select">${targets}</select></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label required">How many to cut</label><input type="number" id="cut-qty" required min="1" max="${maxQty}" step="1" value="1"></div>
+          <div class="form-group"><label class="form-label required">Pieces per unit</label><input type="number" id="cut-pieces" required min="1" step="1" value="6"></div>
+        </div>
+        <p style="font-size:12px;color:var(--bo-muted);">Cost splits evenly across the pieces, and the pieces expire at the earlier of this batch's date and their own shelf life — cutting never resets the clock.</p>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;">Cut</button>
+      </form>
+    </div>`);
+}
+
+async function submitCut(e, batchId) {
+  e.preventDefault();
+  try {
+    var r = await API.cutBatch(batchId, {
+      targetProductId: document.getElementById('cut-target').value,
+      qty: parseFloat(document.getElementById('cut-qty').value) || 0,
+      piecesPerUnit: parseFloat(document.getElementById('cut-pieces').value) || 0,
+    });
+    closeModalBtn();
+    showToast(`✅ Cut into ${r.batch.qty} pieces!`);
+    renderReadyStock();
+  } catch (err) { showToast('Cut failed: ' + err.message, true); }
+}
+
+async function writeOffBatchUI(batchId, productName) {
+  if (!confirm(`Write off everything left in this ${productName} batch? The units are gone for good and the cost is recorded as wastage.`)) return;
+  try {
+    var r = await API.writeOffBatch(batchId);
+    showToast(`Written off ${r.writtenOffQty} units — ₹${r.writtenOffCost} recorded as wastage.`);
+    renderReadyStock();
+  } catch (err) { showToast('Write-off failed: ' + err.message, true); }
+}
+
+function showStockInModal(productId) {
+  var entry = rsProduct(productId);
+  if (!entry) return;
+  var p = entry.product;
+  openModal(`
+    <div class="modal-header"><h3>Stock in — ${esc(p.name)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form onsubmit="submitStockIn(event, '${p.id}')">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label required">Pieces bought</label><input type="number" id="si-qty" required min="1" step="1" value="10"></div>
+          <div class="form-group"><label class="form-label">Buy rate (₹ / piece)</label><input type="number" id="si-rate" min="0" step="0.01" value="${p.cost || 0}"></div>
+        </div>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;">Add to register</button>
+      </form>
+    </div>`);
+}
+
+async function submitStockIn(e, productId) {
+  e.preventDefault();
+  try {
+    await API.retailStockIn({ productId, qty: parseFloat(document.getElementById('si-qty').value) || 0, buyRate: parseFloat(document.getElementById('si-rate').value) || 0 });
+    closeModalBtn();
+    showToast('✅ Retail stock updated!');
+    renderReadyStock();
+  } catch (err) { showToast('Stock-in failed: ' + err.message, true); }
+}
+
+// Mark a saved costing as produced: creates a finished-goods batch at
+// the costing's real per-piece cost and deducts its recipe ingredients
+// and packaging (ingredients deplete at production, not at sale).
+function trackedProductForOrder(order) {
+  return catalogProducts.find(p => !p.deleted && p.trackStock && !p.isRetail && normNameStr(p.name) === normNameStr(order.name)) || null;
+}
+
+function markProducedBtn(order) {
+  if (order.deleted || !trackedProductForOrder(order)) return '';
+  return `<button class="btn btn-sm btn-gold" onclick="markOrderProduced('${order.id}')" title="Mark as Produced — add to Ready Stock"><i class="ti ti-box"></i></button>`;
+}
+
+function markOrderProduced(orderId) {
+  var order = savedOrders.find(o => o.id === orderId);
+  if (!order) return;
+  var product = trackedProductForOrder(order);
+  if (!product) { showToast('No stock-tracked product with this name. Turn on Ready Stock for it in the Product Catalog.', true); return; }
+  var batchSize = Number(order.batchSize) || 1;
+  var perUnit = Math.round(((Number(order.summary?.totalCost) || 0) / batchSize) * 100) / 100;
+  openModal(`
+    <div class="modal-header"><h3>Mark as Produced — ${esc(order.name)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form onsubmit="submitMarkProduced(event, '${order.id}')">
+        <div class="form-group"><label class="form-label required">How many batches did you make?</label><input type="number" id="mp-batches" required min="1" step="1" value="1"></div>
+        <p style="font-size:13px;color:var(--bo-muted);">Each batch makes ${batchSize} pieces at ₹${perUnit}/piece. The recipe's ingredients and packaging will be deducted from stock now — finished goods deplete later, when sold.</p>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;">Produce</button>
+      </form>
+    </div>`);
+}
+
+async function submitMarkProduced(e, orderId) {
+  e.preventDefault();
+  var order = savedOrders.find(o => o.id === orderId);
+  var product = order && trackedProductForOrder(order);
+  if (!order || !product) return;
+  var batches = parseInt(document.getElementById('mp-batches').value) || 1;
+  var batchSize = Number(order.batchSize) || 1;
+  var perUnit = Math.round(((Number(order.summary?.totalCost) || 0) / batchSize) * 100) / 100;
+  var consume = [], consumePackaging = [];
+  function collect(list, isPack) {
+    (list || []).forEach(function(row) {
+      if (!row.name) return;
+      var key = normNameStr(row.name);
+      var mi = ingredientsMaster.find(m => !m.deleted && normNameStr(m.name) === key);
+      var mp = packagingMaster.find(m => !m.deleted && normNameStr(m.name) === key);
+      if (!isPack && mi) consume.push({ ingredientId: mi.id, amount: row.qty * getConversionFactorV2(row.name, mi.unit, row.unit) * batches });
+      else if (mp) consumePackaging.push({ packagingId: mp.id, amount: row.qty * getConversionFactorV2(row.name, mp.unit, row.unit) * batches });
+      else if (mi) consume.push({ ingredientId: mi.id, amount: row.qty * getConversionFactorV2(row.name, mi.unit, row.unit) * batches });
+    });
+  }
+  collect(order.ingredients, false);
+  collect(order.packaging, true);
+  collect(order.decorations, false);
+  try {
+    var r = await API.produceStock({ productId: product.id, qty: batchSize * batches, unitCost: perUnit, consume, consumePackaging });
+    var clamped = (r.consumed || []).filter(c => c.clamped);
+    closeModalBtn();
+    showToast(`✅ Produced ${r.batch.qty} × ${product.name} into ready stock!` + (clamped.length ? ` Note: ${clamped.map(c => c.name).join(', ')} ran short and was clamped to what was on hand.` : ''), clamped.length > 0);
+    try { ingredientsMaster = await API.getIngredients(); packagingMaster = await API.getPackaging(); } catch (e2) {}
+  } catch (err) { showToast('Produce failed: ' + err.message, true); }
+}
+
+// ── Returns (Tier 3) ──────────────────────────────────────────
+function openReturnsModal(invoiceId) {
+  var inv = salesInvoices.find(i => i.id === invoiceId);
+  if (!inv) return;
+  var rows = (inv.items || []).map(function(it, idx) {
+    var ret = Number(it.returnedQty) || 0;
+    var max = Math.max(0, (Number(it.qty) || 0) - ret);
+    return `<tr>
+      <td style="font-weight:500;">${esc(it.name || '')}</td>
+      <td>${it.qty}${ret ? ` <span style="color:var(--bo-danger);font-size:11px;">(${ret} already returned)</span>` : ''}</td>
+      <td><input type="number" id="ret-qty-${idx}" min="0" max="${max}" step="1" value="0" style="width:80px;" ${max === 0 ? 'disabled' : ''}></td>
+    </tr>`;
+  }).join('');
+  openModal(`
+    <div class="modal-header"><h3>Record a Return — ${esc(inv.invoiceNumber)}</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <form onsubmit="submitReturn(event, '${inv.id}')">
+        <table><thead><tr><th>Item</th><th>Sold</th><th>Returning</th></tr></thead><tbody>${rows}</tbody></table>
+        <p style="font-size:12px;color:var(--bo-muted);margin-top:8px;">Sealed retail items go back on the shelf. Returned food is never resold — it is written off against its batch with the cost recorded.</p>
+        <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;margin-top:8px;">Record Return & Refund</button>
+      </form>
+    </div>`);
+}
+
+async function submitReturn(e, invoiceId) {
+  e.preventDefault();
+  var inv = salesInvoices.find(i => i.id === invoiceId);
+  if (!inv) return;
+  var lines = [];
+  (inv.items || []).forEach(function(it, idx) {
+    var q = parseFloat(document.getElementById('ret-qty-' + idx)?.value) || 0;
+    if (q > 0) lines.push({ name: it.name, qty: q });
+  });
+  if (!lines.length) { showToast('Enter a quantity for at least one item.', true); return; }
+  try {
+    var r = await API.recordReturn({ invoiceId, lines });
+    closeModalBtn();
+    showToast(`✅ Return recorded — refund ₹${r.refundAmount}.`);
+    salesInvoices = await API.getSales();
+    renderInvoiceList();
+  } catch (err) { showToast('Return failed: ' + err.message, true); }
 }
 
 // ── Autocomplete search ───────────────────────────────────────
@@ -2423,7 +2780,7 @@ function renderSavedOrdersList(){
               <div style="display:flex;gap:4px;">
                 ${isDeleted
                   ?`<button class="btn btn-sm btn-success-solid" onclick="restoreOrder('${o.id}')"><i class="ti ti-restore"></i></button><button class="btn btn-sm btn-danger-solid" onclick="hardDeleteOrder('${o.id}')"><i class="ti ti-trash-x"></i></button>`
-                  :`<button class="btn btn-sm" onclick="loadOrderForEdit('${o.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm" onclick="viewOrderInvoice('${o.id}')"><i class="ti ti-receipt"></i></button><button class="btn btn-sm" onclick="cloneOrder('${o.id}')"><i class="ti ti-copy"></i></button><button class="btn btn-sm btn-danger" onclick="softDeleteOrderConfirm('${o.id}')"><i class="ti ti-trash"></i></button>`
+                  :`<button class="btn btn-sm" onclick="loadOrderForEdit('${o.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-sm" onclick="viewOrderInvoice('${o.id}')"><i class="ti ti-receipt"></i></button><button class="btn btn-sm" onclick="cloneOrder('${o.id}')"><i class="ti ti-copy"></i></button>${markProducedBtn(o)}<button class="btn btn-sm btn-danger" onclick="softDeleteOrderConfirm('${o.id}')"><i class="ti ti-trash"></i></button>`
                 }
               </div>
             </td>
@@ -2738,14 +3095,14 @@ function backToSignin() {
 
 // ── Demo Login (one-click — no password) ─────────────────────
 
-async function enterDemo() {
-  const btn = document.getElementById('demo-login-btn');
+async function enterDemo(view) {
+  const btn = document.getElementById(view === 'live' ? 'demo-live-btn' : 'demo-login-btn');
   if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.style.pointerEvents = 'none'; }
   try {
     const res = await fetch('/api/auth/demo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({})
+      body: JSON.stringify({ view: view || 'core' })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Could not start the demo');
@@ -2770,6 +3127,8 @@ async function enterDemo() {
     if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.style.pointerEvents = ''; }
   }
 }
+
+function enterDemoLive() { enterDemo('live'); }
 
 // Backward-compat aliases — older cached pages may still call these names.
 function showDemoModal() { enterDemo(); }
@@ -3725,7 +4084,7 @@ function showAddSaleItemFromCatalog() {
 function addSaleItemFromProduct(productId) {
   const p = catalogProducts.find(x => x.id === productId);
   if (!p) return;
-  currentSaleItems.push({ id: Date.now() + '', name: p.name, description: p.cat, qty: 1, unitPrice: p.sell, costPrice: p.cost || 0 });
+  currentSaleItems.push({ id: Date.now() + '', productId: p.id, name: p.name, description: p.cat, qty: 1, unitPrice: p.sell, costPrice: p.cost || 0 });
   renderSaleItems();
   updateSaleTotals();
 }
@@ -3959,6 +4318,10 @@ async function depleteInventoryForSaleItems(items) {
 
   for (const item of items) {
     if (!item.name) continue;
+    // Ready Stock lines were already depleted from finished-goods
+    // batches by the server at invoice creation — never touch their
+    // ingredients here.
+    if (window._batchDepletedNames && window._batchDepletedNames.has(cleanStr(item.name))) continue;
 
     // Find the saved recipe calculation matching this catalog product name
     const recipe = savedOrders.find(o => !o.deleted && cleanStr(o.name) === cleanStr(item.name));
@@ -4182,6 +4545,16 @@ async function doSaveSale() {
       notes: (document.getElementById('sale-notes') && document.getElementById('sale-notes').value) || '',
     });
     const numEl = document.getElementById('inv-number'); if (numEl) numEl.textContent = sale.invoiceNumber;
+    // Ready Stock: the server already depleted finished-goods batches
+    // for stock-tracked lines — remember their names so the ingredient
+    // depletion step skips them (their ingredients were consumed at
+    // production time, not at sale). Warn on any shortfall: overselling
+    // never blocks a sale, but the baker must hear about it.
+    window._batchDepletedNames = new Set((sale.stock?.lines || []).map(l => normNameStr(l.name)));
+    if (sale.stock?.shortfalls?.length) {
+      const msg = sale.stock.shortfalls.map(s => `${s.name}: only ${s.allocated} of ${s.allocated + s.shortfall} on the shelf`).join('; ');
+      setTimeout(() => showToast('⚠️ Ready stock shortfall — ' + msg + '. Sold anyway; please produce more.', true), 700);
+    }
     return sale.id;
   } catch(e) {
     showToast('Save failed: ' + e.message, true);
@@ -4245,6 +4618,7 @@ function renderInvoiceList() {
       <td style="display:flex;gap:4px;">
         ${!inv.emailSent ? `<button class="btn btn-sm" onclick="resendInvoiceEmail('${inv.id}')" title="Send by Email"><i class="ti ti-mail"></i></button>` : ''}
         ${!inv.whatsappSent ? `<button class="btn btn-sm" onclick="resendWhatsApp('${inv.id}')" title="Send WhatsApp"><i class="ti ti-brand-whatsapp"></i></button>` : ''}
+        ${(inv.items || []).some(it => it.allocations && it.allocations.length) ? `<button class="btn btn-sm" onclick="openReturnsModal('${inv.id}')" title="Record a return"><i class="ti ti-arrow-back-up"></i></button>` : ''}
         <button class="btn btn-sm btn-danger" onclick="deleteSaleEntry('${inv.id}')"><i class="ti ti-trash"></i></button>
       </td>
     </tr>`;

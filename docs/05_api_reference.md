@@ -400,3 +400,19 @@ BakeFlow fires `POST` requests to the tenant's configured webhook URL.
 ```
 
 **Verification:** Check `X-BakeFlow-Signature: sha256=<hmac>` using the webhook secret.
+
+## Ready Stock (/api/stock) — Tier 3
+
+Finished-goods batches, the retail register and returns (full design: docs/15). Every route is behind the Tier 3 gate: a tenant on Tier 2 (Core) receives `403 {success: false, code: 'TIER3_REQUIRED'}`; pilots and grandfathered free tenants pass.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /stock | Board: tracked products with batches, availability, expiry states, low-stock flags, expiring/expired summary |
+| POST | /stock/produce | Create a batch `{productId, qty, unitCost?, producedDate?, shelfLifeDays?, consume?, consumePackaging?}` — consume lists deplete ingredients/packaging at production, clamped at on-hand and reported |
+| POST | /stock/:batchId/cut | `{targetProductId, qty, piecesPerUnit}` — convert units into another product; cost splits proportionally; expiry is the earlier of source life and target shelf life |
+| POST | /stock/:batchId/write-off | Write off the batch remainder; qty + ₹ cost recorded on the batch and in the audit log |
+| POST | /stock/retail/stock-in | `{productId, qty, buyRate?}` — top up a retail item's register, blending the buy rate |
+| GET | /stock/returns | Recent returns (latest 100) |
+| POST | /stock/returns | `{invoiceId, lines: [{productId? \| name, qty}]}` — retail restocks; food writes off against its original batch; returns the refund total |
+
+Related: `POST /api/sales` depletes stock-tracked lines FEFO at creation, stores `allocations` on each such line, and returns `stock: {lines, shortfalls}` (oversell warns, never blocks). `POST /api/products` accepts `trackStock`, `shelfLifeDays`, `isRetail`, `lowStockAt`; `PATCH /api/products/:id` updates any product field. `POST /api/auth/demo` accepts `{view: 'live'}` for the Tier 3 demo tenant (default `'core'`).

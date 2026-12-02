@@ -13,7 +13,7 @@ BakeFlow/
 ├── docs/                              # 📁 Project Documentation (this folder)
 │   ├── 01_project_overview.md         # Introduction, goals, modules, plans
 │   ├── 02_architecture_and_tech_stack.md  # Tech stack, system architecture
-│   ├── 03_er_diagram.md               # Entity Relationship Diagram (all 13 models)
+│   ├── 03_er_diagram.md               # Entity Relationship Diagram (all 16 models)
 │   ├── 04_block_diagram.md            # System block diagrams + data flows
 │   ├── 05_api_reference.md            # Complete API endpoint reference
 │   ├── 06_security_design.md          # Security architecture and practices
@@ -37,13 +37,14 @@ BakeFlow/
 │   ├── .env.example                   # Template for environment variables
 │   │
 │   ├── prisma/
-│   │   └── schema.prisma              # 🗄️ Database schema (14 models)
+│   │   └── schema.prisma              # 🗄️ Database schema (16 models)
 │   │
 │   ├── config/
 │   │   └── plans.js                   # 💳 THE single source for plans, prices & quotas
 │   │
 │   ├── services/
-│   │   └── mailer.js                  # ✉️ The one email sender (Resend): OTPs + invoices
+│   │   ├── mailer.js                  # ✉️ The one email sender (Resend): OTPs + invoices
+│   │   └── stockEngine.js             # 📦 Ready Stock maths: FEFO, expiry states, shelf-life defaults
 │   │
 │   ├── middleware/
 │   │   ├── auth.js                    # JWT verification + tenant status + plan-period gate
@@ -58,6 +59,7 @@ BakeFlow/
 │   │   ├── products.js                # 🎂 Product catalog CRUD
 │   │   ├── orders.js                  # 📋 Custom orders CRUD
 │   │   ├── sales.js                   # 🧾 GST invoices + email/WhatsApp delivery
+│   │   ├── stock.js                   # 📦 Ready Stock (Tier 3): batches, retail, returns
 │   │   ├── invoice.js                 # 🤖 Gemini Vision AI invoice scanner
 │   │   ├── customers.js               # 👥 CRM customer management
 │   │   ├── team.js                    # 👤 Employee management + session log
@@ -113,7 +115,7 @@ The Express application entry point. Responsibilities:
 - Database connection bootstrap
 
 ### backend/prisma/schema.prisma
-The single source of truth for the database schema. Defines all 13 models with their fields, types, relations, and constraints. Managed by Prisma ORM.
+The single source of truth for the database schema. Defines all 16 models with their fields, types, relations, and constraints. Managed by Prisma ORM.
 
 ### backend/sheets/sheetsClient.js
 The Prisma ORM client wrapper with critical features:

@@ -29,6 +29,8 @@ model Tenant {
   settings       Setting[]
   apiKeys        ApiKey[]
   sessions       UserSession[]
+  stockBatches   StockBatch[]
+  saleReturns    SaleReturn[]
 }
 
 model User {
@@ -105,9 +107,65 @@ model Product {
   cost      Float     @default(0)
   sell      Float     @default(0)
   margin    Float     @default(0)
+  // Ready Stock (Tier 3): trackStock opts the product into finished-goods
+  // batch stock; shelfLifeDays is the default life for new batches;
+  // isRetail marks a bought-in merchandise item (pieces, no batches of
+  // production, no expiry); lowStockAt is the low-stock alert threshold.
+  trackStock    Boolean   @default(false)
+  shelfLifeDays Float?
+  isRetail      Boolean   @default(false)
+  lowStockAt    Float?
   deleted   Boolean   @default(false)
   deletedAt Float?
   tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  stockBatches StockBatch[]
+}
+
+// One batch of finished goods (or the single running batch of a retail
+// item). qty is what remains; qtyInitial what it started with. expiresAt
+// is a ms epoch; null means no expiry (retail). Written-off quantity and
+// its cost stay recorded on the batch for wastage reporting.
+model StockBatch {
+  id             String    @id @default(uuid())
+  tenantId       String
+  productId      String
+  qty            Float     @default(0)
+  qtyInitial     Float     @default(0)
+  unitCost       Float     @default(0)
+  producedDate   String
+  producedAt     Float
+  expiresAt      Float?
+  kind           String    @default("produced") // produced | cut | retail
+  sourceBatchId  String?
+  status         String    @default("active") // active | written_off
+  writtenOffQty  Float     @default(0)
+  writtenOffCost Float     @default(0)
+  deleted        Boolean   @default(false)
+  deletedAt      Float?
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  product        Product   @relation(fields: [productId], references: [id])
+
+  @@index([tenantId, productId])
+}
+
+// A return recorded against an invoice. Items (Json) carry per-line
+// product, qty, rate, disposition ('restock' for sealed retail,
+// 'writeoff' for food — returned food is never resold) and the batch the
+// units came from, where known.
+model SaleReturn {
+  id            String   @id @default(uuid())
+  tenantId      String
+  invoiceId     String
+  invoiceNumber String
+  items         Json
+  refundAmount  Float    @default(0)
+  date          String
+  timestamp     Float
+  createdBy     String
+  createdByEmail String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, invoiceId])
 }
 
 model Order {
