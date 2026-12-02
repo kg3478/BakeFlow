@@ -30,11 +30,11 @@
       <div class="auth-divider"><span>or</span></div>
       <button id="demo-login-btn" onclick="enterDemo()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border-radius:8px;border:1.5px dashed var(--bo-gold);background:rgba(196,154,60,0.06);color:var(--bo-gold-dark);font-size:13.5px;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;margin-bottom:4px;" onmouseover="this.style.background='rgba(196,154,60,0.13)'" onmouseout="this.style.background='rgba(196,154,60,0.06)'">
         <span style="font-size:18px;">🏠</span>
-        <span>Try Demo — Home Bakery · Tier 2 · ₹999/mo</span>
+        <span>Try Demo — Home Bakery · Tier 2 · <span id="demo-price-tier2">₹999/mo</span></span>
       </button>
       <button id="demo-live-btn" onclick="enterDemo('live')" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border-radius:8px;border:1.5px dashed var(--bo-gold);background:rgba(196,154,60,0.06);color:var(--bo-gold-dark);font-size:13.5px;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;margin-bottom:4px;" onmouseover="this.style.background='rgba(196,154,60,0.13)'" onmouseout="this.style.background='rgba(196,154,60,0.06)'">
         <span style="font-size:18px;">🏪</span>
-        <span>Try Demo — Live Bakery · Tier 3 · ₹1,999/mo</span>
+        <span>Try Demo — Live Bakery · Tier 3 · <span id="demo-price-tier3">₹1,999/mo</span></span>
       </button>
       <div style="font-size:11px;color:var(--bo-muted);text-align:center;margin-top:6px;letter-spacing:0.3px;">All features unlocked · Data resets each session · No sign-up needed</div>
       <div style="text-align:center;margin-top:16px;font-size:12.5px;color:var(--bo-muted);">New bakery? <a href="/signup" style="color:var(--bo-gold-dark);font-weight:600;text-decoration:none;">Request access →</a></div>

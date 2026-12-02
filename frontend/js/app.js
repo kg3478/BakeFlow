@@ -2906,6 +2906,19 @@ async function initAuth() {
   // Load config
   try { businessConfig = await API.getConfig(); } catch(e) {}
   initGoogleSignIn();
+  fillDemoPrices();
+}
+
+// Demo-button prices come from the plans config (via /api/plans) — the one
+// source of truth. The static labels are only a first-paint fallback.
+async function fillDemoPrices() {
+  try {
+    const data = await API.getPlans();
+    for (const p of (data.plans || [])) {
+      const el = document.getElementById('demo-price-' + p.id);
+      if (el && p.price) el.textContent = '₹' + Number(p.price).toLocaleString('en-IN') + '/mo';
+    }
+  } catch (e) { /* fallback labels stay */ }
 }
 
 async function initGoogleSignIn(attempt = 0) {

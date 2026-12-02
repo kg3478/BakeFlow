@@ -606,8 +606,8 @@
               <label class="form-label">Tier / Subscription Plan</label>
               <select id="ob-plan">
                 <option value="pilot">Free Pilot — 30 days, all features</option>
-                <option value="tier2">Core — ₹999/month</option>
-                <option value="tier3">Live Bakery — ₹1,999/month</option>
+                <option value="tier2" id="ob-plan-tier2">Core — ₹999/month</option>
+                <option value="tier3" id="ob-plan-tier3">Live Bakery — ₹1,999/month</option>
               </select>
             </div>
             <button class="btn" onclick="submitOnboard()">Create Tenant Account</button>
@@ -701,6 +701,16 @@
       } catch (err) {
         console.error('Config fetch failed:', err);
       }
+      // Plan prices in the onboard form come from the plans config — the one
+      // source of truth. Static labels are only a first-paint fallback.
+      try {
+        const pr = await fetch('/api/plans');
+        const pj = await pr.json();
+        for (const p of (pj.plans || [])) {
+          const opt = document.getElementById('ob-plan-' + p.id);
+          if (opt && p.price) opt.textContent = `${p.name} — ₹${Number(p.price).toLocaleString('en-IN')}/month`;
+        }
+      } catch (err) { /* fallback labels stay */ }
     });
 
     function initGoogleSignIn() {
