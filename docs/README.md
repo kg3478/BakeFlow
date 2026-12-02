@@ -24,8 +24,8 @@
 | 13 | [User Journey Maps](./13_user_journey.md) | Persona-driven step-by-step user journeys for Owner, Employee, and Customer |
 | 14 | [Product Tiers & Roadmap](./14_product_tiers_and_roadmap.md) | The three pricing tiers (Free Pilot / Core / Live Bakery), Ready Stock design, email messaging, Razorpay billing, committed build order |
 | 15 | [Ready Stock](./15_ready_stock.md) | Tier 3 finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns, the two demo views |
-| 16 | [Billing & Payments](./16_billing_and_payments.md) | Razorpay: the ₹1 onboarding gate (no payment, no approval queue), plan checkouts, signature-verified activation, idempotent webhooks, mock-mode safety |
-| — | [Future Enhancements Roadmap](../FUTURE_ENHANCEMENTS_ROADMAP.md) | Everything still left to work on: auto-debit subscriptions, Phase 2 rings, deferred fixes, polish backlog — each with its reason and trigger |
+| 16 | [Billing & Payments](./16_billing_and_payments.md) | Razorpay: the ₹1 onboarding gate (no payment, no approval queue), prepaid recharge with countdown + reminder emails, plan switching, signature-verified activation, idempotent webhooks, mock-mode safety |
+| — | [Future Enhancements Roadmap](../FUTURE_ENHANCEMENTS_ROADMAP.md) | Everything still left to work on: Phase 2 rings, deferred fixes, polish backlog — each with its reason and trigger |
 
 ---
 
@@ -50,7 +50,7 @@
 - **15 API route modules** in Express.js
 - **4 middleware layers** (auth, tenant context, role guard, quota enforcer)
 - **4 user roles** (owner, admin, employee, platform_admin)
-- **3 subscription plans** (free, starter, pro)
+- **3 plans on a prepaid recharge model** (Free Pilot, Core, Live Bakery)
 - **2 external messaging services** (Google Gemini AI, Twilio WhatsApp)
 - **0 frontend frameworks** (pure Vanilla JS + HTML + CSS)
 

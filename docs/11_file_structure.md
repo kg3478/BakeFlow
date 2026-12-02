@@ -44,7 +44,8 @@ BakeFlow/
 │   ├── services/
 │   │   ├── mailer.js                  # ✉️ The one email sender (Resend): OTPs + invoices
 │   │   ├── stockEngine.js             # 📦 Ready Stock maths: FEFO, expiry states, shelf-life defaults
-│   │   └── billing.js                 # 💳 The one place money moves (Razorpay): orders, signature/webhook verification, idempotent plan application
+│   │   ├── billing.js                 # 💳 The one place money moves (Razorpay): orders, signature/webhook verification, idempotent plan application
+│   │   └── reminders.js               # ⏰ Recharge-reminder sweep: 3-day / 1-day expiry emails, stamp-deduped
 │   │
 │   ├── middleware/
 │   │   ├── auth.js                    # JWT verification + tenant status + plan-period gate

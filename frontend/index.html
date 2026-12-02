@@ -189,6 +189,13 @@
 
 <!-- ── Main Content ────────────────────────────────────────── -->
 <main class="main">
+  <!-- Plan expiry banner: appears when ≤3 days of plan validity remain,
+       with a live countdown (days / hours / minutes) and the recharge
+       entry point. Populated by initPlanCountdown() in app.js. -->
+  <div id="plan-banner" style="display:none;margin:14px 18px 0;padding:10px 14px;border-radius:10px;background:#fff4e0;border:1px solid #e8a33d;color:#6b4a12;font-size:13.5px;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span id="plan-banner-text">Your plan is about to expire.</span>
+    <button class="btn btn-gold btn-sm" style="margin-left:auto;" onclick="showRechargeModal()">Recharge now</button>
+  </div>
 
 <!-- DASHBOARD PAGE -->
 <div id="page-dashboard">
@@ -1577,8 +1584,25 @@
   </div>
 </div>
 
+<!-- Recharge modal: current plan + live countdown + both plan options
+     (recharge the same plan or switch). Prepaid model — 30 days are
+     added to the current validity and a switch applies immediately.
+     Populated by showRechargeModal() in app.js. -->
+<div id="recharge-modal" style="display:none;position:fixed;inset:0;z-index:1900;background:rgba(43,33,24,0.85);align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+  <div style="max-width:720px;width:100%;background:var(--bo-bg,#fdf8f2);border-radius:16px;padding:26px;margin:auto;">
+    <h2 style="margin:0 0 6px;text-align:center;">Recharge your BakeFlow plan</h2>
+    <p id="recharge-note" style="text-align:center;color:var(--bo-muted);margin:0 0 18px;">Loading your plan…</p>
+    <div id="recharge-cards" style="display:flex;gap:16px;flex-wrap:wrap;">
+      <p style="color:var(--bo-muted);text-align:center;width:100%;">Loading plans…</p>
+    </div>
+    <p style="text-align:center;margin:18px 0 0;">
+      <a href="#" onclick="closeRechargeModal();return false;" style="color:var(--bo-muted);">Later</a>
+    </p>
+  </div>
+</div>
+
 <!-- Plan-choice wall: shown when the tenant's plan period has ended
-     (pilot finished / subscription lapsed). Blocking by design; the
+     (pilot finished / plan not recharged). Blocking by design; the
      tenant's data is untouched behind it. Populated by showPlanWall(). -->
 <div id="plan-wall" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(43,33,24,0.92);align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
   <div style="max-width:760px;width:100%;background:var(--bo-bg,#fdf8f2);border-radius:16px;padding:28px;margin:auto;">

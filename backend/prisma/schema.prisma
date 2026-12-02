@@ -15,7 +15,9 @@ model Tenant {
   password  String?   // Temporarily stores hashed password for onboarding requests
   status    String   @default("active") // active | suspended | pending
   plan      String   @default("free")
-  planExpiresAt DateTime? // End of the current plan period (pilot or subscription). Null = no expiry enforced (grandfathered tenants).
+  planExpiresAt DateTime? // End of the current plan period (pilot or paid recharge). Null = no expiry enforced (grandfathered tenants).
+  reminder3dFor DateTime? // The planExpiresAt value the 3-day recharge reminder was sent for
+  reminder1dFor DateTime? // The planExpiresAt value the 1-day recharge reminder was sent for
   createdAt DateTime @default(now())
 
   users          User[]
@@ -287,6 +289,10 @@ model UserSession {
 // One row per issued code. Codes are stored SHA-256 hashed, never in
 // plaintext; a code is single-use (consumed), attempt-capped and
 // expires 10 minutes after issue. Platform-level (pre-tenant) model.
+// (Tenant carries two reminder stamps — reminder3dFor / reminder1dFor —
+// each holding the planExpiresAt value a recharge reminder was sent
+// for, so a recharge re-arms the reminders automatically.)
+
 model EmailOtp {
   id         String    @id @default(uuid())
   email      String

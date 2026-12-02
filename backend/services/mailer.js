@@ -85,4 +85,26 @@ function sendOtpEmail(to, code) {
   return sendEmail({ to, subject, html, text });
 }
 
-module.exports = { sendEmail, sendOtpEmail, isConfigured, isDryRun };
+// Prepaid-recharge reminder (sent by services/reminders.js at the
+// 3-day and 1-day marks before a plan period ends). Pilot copy invites
+// the bakery to pick a plan; paid copy invites a recharge/switch. Both
+// promise the truth of the model: access pauses at expiry, data is
+// never deleted, and recharging resumes exactly where they left off.
+function sendPlanReminderEmail(to, { bakeryName, planName, isPilot, stage }) {
+  const when = stage === '1d' ? 'tomorrow' : 'in 3 days';
+  const subject = isPilot
+    ? `Your free BakeFlow pilot ends ${when} — pick a plan to continue`
+    : `Your BakeFlow ${planName} plan expires ${when} — recharge to keep going`;
+  const action = isPilot ? 'pick a plan' : 'recharge';
+  const text = `Hi ${bakeryName},\n\nYour ${isPilot ? 'free BakeFlow pilot' : `BakeFlow ${planName} plan`} ends ${when}.\n\nWhen it ends, access pauses — nothing is deleted, and the moment you ${action} you pick up exactly where you left off. Recharging adds 30 days to your current validity, and you can switch plans at the same time.\n\nSign in and ${action} here: https://bakeflow.in\n\n— BakeFlow`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#2b2118">
+    <h2 style="margin:0 0 12px">${isPilot ? 'Your free pilot is ending' : 'Your plan is expiring'}</h2>
+    <p style="margin:0 0 12px">Hi ${bakeryName}, your ${isPilot ? 'free BakeFlow pilot' : `BakeFlow ${planName} plan`} ends <b>${when}</b>.</p>
+    <p style="margin:0 0 12px">When it ends, access pauses — <b>nothing is deleted</b>, and the moment you ${action} you pick up exactly where you left off. Recharging adds 30 days to your current validity, and you can switch plans at the same time.</p>
+    <p style="margin:0 0 16px"><a href="https://bakeflow.in" style="background:#3a2317;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">${isPilot ? 'Pick a plan' : 'Recharge now'}</a></p>
+    <p style="margin:16px 0 0;color:#6b5d4f">— BakeFlow</p>
+  </div>`;
+  return sendEmail({ to, subject, html, text });
+}
+
+module.exports = { sendEmail, sendOtpEmail, sendPlanReminderEmail, isConfigured, isDryRun };

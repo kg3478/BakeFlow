@@ -522,6 +522,19 @@ router.patch('/tenants/:id/plan', async (req, res) => {
   }
 });
 
+// POST /api/admin/plan-reminders/run
+// Runs the recharge-reminder sweep on demand (it also runs on a timer
+// in server.js). Platform admin only, like every route in this file.
+router.post('/plan-reminders/run', async (req, res) => {
+  try {
+    const { sweepPlanReminders } = require('../services/reminders');
+    const result = await sweepPlanReminders();
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/admin/stats
 // Platform-wide usage stats for cost calculation
 router.get('/stats', async (req, res) => {

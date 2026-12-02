@@ -35,7 +35,7 @@ const API = {
       let errorText = msg;
       try {
         const parsed = JSON.parse(msg);
-        // Plan-period gate: the tenant's pilot/subscription has ended.
+        // Plan-period gate: the tenant's pilot or plan period has ended.
         // Show the plan-choice wall (defined in app.js) instead of a
         // bare error — the data is safe, a plan restores full access.
         if (parsed.code === 'PLAN_EXPIRED' && typeof window.showPlanWall === 'function') {

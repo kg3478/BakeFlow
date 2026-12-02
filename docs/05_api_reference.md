@@ -444,3 +444,11 @@ Full design: docs/16. Amounts always come from the plans config (`backend/config
 | POST | /billing/mock-pay | Test-rig only (mock mode + non-production): simulates a completed payment; `404` in production |
 | GET | /billing/status | The tenant's plan, expiry, days remaining, billing mode and last 10 orders |
 | POST | /billing/webhook | Razorpay server-to-server events (`payment.captured`, `order.paid`, `payment.failed`); raw-body HMAC verified with `RAZORPAY_WEBHOOK_SECRET`; mounted before the JSON parser and outside JWT auth by design — the signature is the authentication |
+
+## Recharge reminders
+
+Plans are prepaid (docs/16): a sweep in `backend/services/reminders.js` runs every 6 hours (and 5 minutes after boot) emailing bakeries at the 3-day and 1-day marks before `planExpiresAt`. It can also be run on demand:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /admin/plan-reminders/run | Platform admin only. Runs the reminder sweep now; returns `{ scanned, sent3, sent1, skipped }`. Dedupe is by per-tenant expiry stamps, so repeat runs send nothing twice |

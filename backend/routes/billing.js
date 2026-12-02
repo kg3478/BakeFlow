@@ -30,7 +30,7 @@ router.post('/checkout', async (req, res) => {
     const { order, keyId, mock } = await billing.createBillingOrder({
       tenantId: tenant.id,
       email: tenant.email,
-      purpose: 'subscription',
+      purpose: 'recharge',
       planId: plan.id,
       amountRupees: plan.price,
     });
@@ -61,7 +61,7 @@ router.post('/verify', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Payment details are incomplete.' });
     }
     const order = await db.prisma.billingOrder.findFirst({ where: { razorpayOrderId: razorpay_order_id } });
-    if (!order || order.purpose !== 'subscription' || order.tenantId !== (req.user && req.user.tenantId)) {
+    if (!order || order.purpose !== 'recharge' || order.tenantId !== (req.user && req.user.tenantId)) {
       return res.status(404).json({ success: false, error: 'Payment order not found.' });
     }
     if (!billing.verifyPaymentSignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)) {
@@ -82,7 +82,7 @@ router.post('/mock-pay', async (req, res) => {
   if (!billing.mockAllowed()) return res.status(404).json({ success: false, error: 'Not found.' });
   try {
     const order = await db.prisma.billingOrder.findUnique({ where: { id: (req.body || {}).orderId || '' } });
-    if (!order || order.purpose !== 'subscription' || order.tenantId !== (req.user && req.user.tenantId)) {
+    if (!order || order.purpose !== 'recharge' || order.tenantId !== (req.user && req.user.tenantId)) {
       return res.status(404).json({ success: false, error: 'Payment order not found.' });
     }
     const result = await billing.applyPaidOrder(order, 'pay_mock_' + order.id.slice(0, 8));

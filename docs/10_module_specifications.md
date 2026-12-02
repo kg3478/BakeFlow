@@ -266,7 +266,7 @@ BakeFlow's own admin interface for managing all bakery tenants on the platform.
 - View all tenant bakeries with stats (user count, product count, invoice count)
 - Approve pending self-serve onboarding requests
 - Suspend/reactivate tenants
-- Change subscription plans
+- Change plans
 - View platform-wide metrics
 - View per-bakery API usage and estimated costs (Gemini + Twilio), including a **Last Active** date per bakery and ₹ approximations at a labelled ~₹84/$ (USD remains the source of truth)
 - Reset a bakery owner's password (hashed immediately; never readable back)

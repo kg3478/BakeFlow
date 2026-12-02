@@ -123,7 +123,7 @@ async function applyPaidOrder(order, razorpayPaymentId) {
     data: { status: 'paid', paidAt: new Date(), razorpayPaymentId: razorpayPaymentId || order.razorpayPaymentId || null },
   });
 
-  if (order.purpose === 'subscription' && order.tenantId && order.planId) {
+  if (order.purpose === 'recharge' && order.tenantId && order.planId) {
     const plan = resolvePlan(order.planId);
     const tenant = await db.prisma.tenant.findUnique({ where: { id: order.tenantId } });
     if (tenant && plan.periodDays) {
@@ -137,7 +137,7 @@ async function applyPaidOrder(order, razorpayPaymentId) {
         data: { plan: plan.id, planExpiresAt: new Date(base + plan.periodDays * DAY_MS) },
       });
       try {
-        await db.addLogForTenant(tenant.id, 'SUBSCRIPTION_PAID', `${plan.name} plan activated/extended — ₹${plan.price} paid (order ${order.id})`, 'System (Billing)', '', 'Tenant', tenant.id);
+        await db.addLogForTenant(tenant.id, 'PLAN_RECHARGED', `${plan.name} plan activated/extended — ₹${plan.price} paid (order ${order.id})`, 'System (Billing)', '', 'Tenant', tenant.id);
       } catch (e) { console.warn('[billing] audit log failed:', e.message); }
     }
   }

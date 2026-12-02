@@ -1,4 +1,4 @@
-// ── BakeFlow subscription plans — THE single source of truth ─────────────
+// ── BakeFlow plans — THE single source of truth (prepaid recharge model) ─────────────
 // Every price, quota and plan rule in the product reads from this file:
 // the quota enforcer, the plan-expiry gate, the admin console, the public
 // pricing endpoint and the plan-choice wall. Never hard-code a price or a

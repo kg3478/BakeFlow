@@ -150,6 +150,7 @@ async function initApp() {
     recalculate();
     calcDailyOverhead();
     loadDashboardData();
+    initPlanCountdown();
 
     hideLoading();
   } catch (err) {
@@ -4254,10 +4255,10 @@ async function sendSaleEmail() {
 }
 
 // ── Plan-choice wall ────────────────────────────────────────────────
-// Shown when the server reports PLAN_EXPIRED (pilot finished or a
-// subscription lapsed). The tenant's data is untouched; choosing a plan
-// restores full access. Prices/features come from GET /api/plans — the
-// same single plans config the server enforces with.
+// Shown when the server reports PLAN_EXPIRED (pilot finished or a plan
+// period ended without a recharge). The tenant's data is untouched;
+// choosing a plan restores full access. Prices/features come from
+// GET /api/plans — the same single plans config the server enforces.
 async function showPlanWall(info) {
   const wall = document.getElementById('plan-wall');
   if (!wall) return;
@@ -4293,6 +4294,99 @@ async function showPlanWall(info) {
   }
 }
 
+// ── Prepaid recharge: countdown banner, reminder popup, recharge modal ──
+// BakeFlow plans are prepaid, like a mobile recharge: each payment adds
+// 30 days of validity. From 3 days before expiry the banner counts down
+// (days / hours / minutes) and a one-per-session popup offers the
+// recharge modal, where the bakery can recharge the same plan or
+// switch — a switch applies immediately and remaining days carry over.
+let _planStatusCache = null;
+let _planCountdownTimer = null;
+
+function fmtCountdown(ms) {
+  if (ms <= 0) return 'expired';
+  const totalMins = Math.floor(ms / 60000);
+  const d = Math.floor(totalMins / 1440);
+  const h = Math.floor((totalMins % 1440) / 60);
+  const m = totalMins % 60;
+  if (d > 0) return `${d} day${d === 1 ? '' : 's'} ${h} hrs ${m} mins`;
+  if (h > 0) return `${h} hrs ${m} mins`;
+  return `${m} mins`;
+}
+
+async function initPlanCountdown() {
+  try {
+    const st = await API.billingStatus();
+    _planStatusCache = st;
+    if (!st || !st.planExpiresAt) return;
+    if (!['pilot', 'tier2', 'tier3'].includes(st.plan)) return;
+    const msLeft = new Date(st.planExpiresAt).getTime() - Date.now();
+    if (msLeft <= 0) return; // the plan wall owns the expired state
+    if (msLeft > 3 * 24 * 3600 * 1000) return;
+    const banner = document.getElementById('plan-banner');
+    if (banner) banner.style.display = 'flex';
+    const tick = () => {
+      const left = new Date(st.planExpiresAt).getTime() - Date.now();
+      const el = document.getElementById('plan-banner-text');
+      if (el) el.innerHTML = `⏳ Your <b>${esc(st.planName)}</b> plan expires in <b>${fmtCountdown(left)}</b> — recharge now to keep using BakeFlow without any hassle.`;
+      if (left <= 0 && _planCountdownTimer) { clearInterval(_planCountdownTimer); _planCountdownTimer = null; }
+    };
+    tick();
+    _planCountdownTimer = setInterval(tick, 60000);
+    // One reminder popup per session per expiry (the banner stays).
+    const key = 'bakeflow_recharge_popup_' + st.planExpiresAt;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      setTimeout(() => showRechargeModal(), 1200);
+    }
+  } catch (e) { /* best-effort: the plan wall still guards expiry */ }
+}
+
+async function showRechargeModal() {
+  const modal = document.getElementById('recharge-modal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  const note = document.getElementById('recharge-note');
+  const cards = document.getElementById('recharge-cards');
+  try {
+    const st = _planStatusCache || await API.billingStatus();
+    _planStatusCache = st;
+    const data = await API.getPlans();
+    const paid = (data.plans || []).filter(p => p.id === 'tier2' || p.id === 'tier3');
+    const msLeft = st && st.planExpiresAt ? new Date(st.planExpiresAt).getTime() - Date.now() : 0;
+    if (note) {
+      note.innerHTML = st && st.plan === 'pilot'
+        ? `Your free pilot ${msLeft > 0 ? `ends in <b>${fmtCountdown(msLeft)}</b>` : 'has ended'}. Pick a plan to continue — your bakery data stays exactly as it is.`
+        : `You are on <b>${esc(st ? st.planName : '')}</b>${msLeft > 0 ? `, expiring in <b>${fmtCountdown(msLeft)}</b>` : ''}. Recharge the same plan or switch — 30 days are added to your current validity, a switch applies immediately, and your remaining days always carry over.`;
+    }
+    if (cards) {
+      cards.innerHTML = paid.map(p => {
+        const current = st && st.plan === p.id;
+        return `
+      <div style="flex:1;min-width:240px;background:var(--bo-card,#fff);border:${current ? '2px solid #c9a227' : '1px solid var(--bo-border,#e5d5bd)'};border-radius:12px;padding:20px;">
+        <h3 style="margin:0 0 6px;">${esc(p.name)} ${current ? '<span style="font-size:11px;color:#2e7d32;">● CURRENT PLAN</span>' : ''}</h3>
+        <p style="margin:0 0 4px;">
+          ${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}
+          <span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span>
+          <span style="color:var(--bo-muted);">/30 days</span>
+        </p>
+        <ul style="margin:0 0 16px;padding-left:18px;">
+          ${p.features.map(f => `<li style="margin:4px 0;">${esc(f)}</li>`).join('')}
+        </ul>
+        <button class="btn btn-gold" style="width:100%;" onclick="closeRechargeModal();startPlanCheckout('${p.id}')">${current ? 'Recharge' : 'Switch to'} ${esc(p.name)} — ₹${p.price.toLocaleString('en-IN')}</button>
+      </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    if (cards) cards.innerHTML = '<p style="color:var(--bo-muted);">Could not load plans right now. Please try again.</p>';
+  }
+}
+
+function closeRechargeModal() {
+  const modal = document.getElementById('recharge-modal');
+  if (modal) modal.style.display = 'none';
+}
+
 function loadRazorpayCheckout() {
   return new Promise((resolve, reject) => {
     if (window.Razorpay) return resolve();
@@ -4304,10 +4398,13 @@ function loadRazorpayCheckout() {
   });
 }
 
-// Choosing a plan on the wall runs the real Razorpay checkout. The plan
-// activates only when the server verifies the payment signature (or the
-// webhook lands) — the browser's word is never enough.
-async function planWallChoose(planId) {
+// Paying for a plan — from the plan wall or the recharge modal — runs
+// the real Razorpay checkout. The plan activates only when the server
+// verifies the payment signature (or the webhook lands) — the
+// browser's word is never enough.
+function planWallChoose(planId) { return startPlanCheckout(planId); }
+
+async function startPlanCheckout(planId) {
   try {
     showToast('Starting secure payment…');
     const co = await API.billingCheckout(planId);

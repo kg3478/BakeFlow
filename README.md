@@ -89,7 +89,7 @@ Neon PostgreSQL
 - **API keys**: Stored as SHA-256 hashes only — raw key shown once at creation
 - **Webhooks**: HMAC-SHA256 signed with per-tenant secret
 - **Rate limiting**: Built-in sliding window on auth endpoints (no external package)
-- **Plan-period enforcement**: tenants whose plan period has ended (pilot/subscription) are gated with `403 PLAN_EXPIRED`; grandfathered tenants are never gated
+- **Plan-period enforcement**: tenants whose plan period has ended (pilot not converted, plan not recharged) are gated with `403 PLAN_EXPIRED`; grandfathered tenants are never gated
 
 ---
 
@@ -222,8 +222,8 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |
 | [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The three pricing tiers, Ready Stock design, email messaging, Razorpay billing, committed build order |
 | [**15. Ready Stock**](./docs/15_ready_stock.md) | Tier 3 | Finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns |
-| [**16. Billing & Payments**](./docs/16_billing_and_payments.md) | Razorpay | The ₹1 onboarding gate (no payment, no approval queue), plan checkouts, signature-verified activation, idempotent webhooks, mock-mode safety |
-| [**Future Enhancements Roadmap**](./FUTURE_ENHANCEMENTS_ROADMAP.md) | Product Strategy | Everything still left to work on: auto-debit subscriptions, Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
+| [**16. Billing & Payments**](./docs/16_billing_and_payments.md) | Razorpay | The ₹1 onboarding gate (no payment, no approval queue), prepaid recharge with countdown + reminder emails, plan switching, signature-verified activation, idempotent webhooks, mock-mode safety |
+| [**Future Enhancements Roadmap**](./FUTURE_ENHANCEMENTS_ROADMAP.md) | Product Strategy | Everything still left to work on: Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
 
 Check out the [Documentation Index & Visual Gallery](./docs/README.md) for full details and visual diagrams.
 

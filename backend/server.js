@@ -293,6 +293,18 @@ async function start() {
       console.log(`🏥  Health check  → http://localhost:${PORT}/api/health`);
       console.log(`📊  BakeFlow ERP is ready!\n`);
     });
+
+    // Prepaid recharge reminders: sweep every 6 hours (first run 5
+    // minutes after boot) for plans ending within 3 days / 1 day.
+    // Stamps on each tenant make repeat sweeps send nothing twice.
+    const { sweepPlanReminders } = require('./services/reminders');
+    const runReminderSweep = () => {
+      sweepPlanReminders()
+        .then((r) => { if (r.sent3 || r.sent1) console.log(`[reminders] sweep: ${r.sent3} x 3-day, ${r.sent1} x 1-day sent`); })
+        .catch((e) => console.warn('[reminders] sweep failed:', e.message));
+    };
+    setTimeout(runReminderSweep, 5 * 60 * 1000).unref();
+    setInterval(runReminderSweep, 6 * 60 * 60 * 1000).unref();
   } catch (err) {
     console.error('\n❌  Failed to start server:');
     console.error('   ', err.message);

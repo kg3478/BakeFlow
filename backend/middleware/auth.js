@@ -34,7 +34,7 @@ module.exports = async (req, res, next) => {
 
       // Plan-period gate (Dec 2026 tier model — replaces the old 60-day
       // Free Beta rule). A tenant is gated only when a plan period end is
-      // recorded AND has passed: an expired pilot, or a subscription that
+      // recorded AND has passed: an expired pilot, or a plan period that
       // was not renewed. Tenants with planExpiresAt = null (grandfathered,
       // onboarded before the tier model) are never gated. The frontend
       // turns code PLAN_EXPIRED into the plan-choice wall; the tenant's
