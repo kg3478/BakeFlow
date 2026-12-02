@@ -44,7 +44,7 @@ Related changes: `POST /api/sales` depletes tracked lines server-side at creatio
 - **Product Catalog**: Add/Edit dialogs carry the Ready Stock fields; cards show a 📦 Ready Stock / 🛍️ Retail chip.
 - **Saved Orders**: a costing whose name matches a tracked product gets **Mark as Produced** — creates the batch at the costing's real per-piece cost and deducts its recipe.
 - **New Invoice**: tracked lines show a shortfall warning toast when the shelf can't cover the sale; ingredient auto-deduction skips tracked lines (their ingredients were consumed at production).
-- **All Invoices**: invoices that sold tracked stock get a **Returns** button (retail restocks, food writes off, refund totalled).
+- **All Invoices**: invoices that sold tracked stock get a **Returns** button (retail restocks, food writes off, refund totalled). Customer lifetime value is net of refunds — the Customers list recomputes `totalValue` as invoice totals minus recorded SaleReturn refunds; the invoice itself is never mutated, and a return does not change the order count.
 
 ## The two demo views
 
@@ -57,6 +57,5 @@ Both demo tenants (and the default tenant) are grouped under **System Tenants** 
 
 ## Known limits (deliberate, logged in the roadmap)
 
-- Returns do **not** adjust customer lifetime totals (`totalOrders` / `totalValue`) yet.
 - There is no wastage *report screen* yet — write-offs are recorded with cost; reporting is the Phase 2 Insight ring.
 - Multi-outlet stock is out of scope (Phase 2 at the earliest).

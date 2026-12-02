@@ -135,7 +135,7 @@ npm start                   # http://localhost:3000
 | **Build Command** | `npm install && npm run build` |
 | **Start Command** | `node server.js` |
 
-Add all environment variables in the Render dashboard. See [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md) for the full step-by-step guide including Google OAuth setup and troubleshooting.
+Add all environment variables in the Render dashboard. See the [Deployment Guide](./docs/09_deployment_guide.md) for the full step-by-step guide including Google OAuth setup and troubleshooting.
 
 ---
 
@@ -191,11 +191,10 @@ BakeFlow/
 │   ├── 12_testing_and_quality.md
 │   ├── 13_user_journey.md
 │   ├── 14_product_tiers_and_roadmap.md
-│   ├── future_enhancements_roadmap.md
+│   ├── 15_ready_stock.md
 │   ├── images/                # High-resolution architectural & flow diagram graphics
 │   └── README.md              # Documentation index and visual gallery
-├── DEPLOYMENT_CHECKLIST.md
-├── DATABASE_SETUP.md
+├── FUTURE_ENHANCEMENTS_ROADMAP.md
 └── README.md
 ```
 
@@ -222,7 +221,7 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |
 | [**14. Tiers & Roadmap**](./docs/14_product_tiers_and_roadmap.md) | Product Strategy | The three pricing tiers, Ready Stock design, email messaging, Razorpay subscription billing, committed build order |
 | [**15. Ready Stock**](./docs/15_ready_stock.md) | Tier 3 | Finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns |
-| [**Future Enhancements Roadmap**](./docs/future_enhancements_roadmap.md) | Product Strategy | Everything deliberately deferred: Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
+| [**Future Enhancements Roadmap**](./FUTURE_ENHANCEMENTS_ROADMAP.md) | Product Strategy | Everything still left to work on: Razorpay billing (Build 4), Phase 2 rings, parked fixes, polish backlog — with reasons and triggers |
 
 Check out the [Documentation Index & Visual Gallery](./docs/README.md) for full details and visual diagrams.
 

@@ -475,4 +475,4 @@ erDiagram
 | Quotas via AuditLog count | No separate counter table needed; naturally self-auditing |
 | Finished goods as batches (StockBatch), not a product stock number | Shelf life differs per production run; FEFO depletion, cut/convert and expiry write-offs all need the batch as the unit. Invoice lines carry their batch allocations as JSON (same pattern as items) |
 | Returns as their own record (SaleReturn); invoice total never mutated | The original invoice stays audit-true; refunds and returned quantities are recorded alongside it |
-| Self-healing customer stats | Customer.totalOrders/totalValue re-calculated on every GET to fix any historical mismatches |
+| Self-healing customer stats | Customer.totalOrders/totalValue re-calculated on every GET to fix any historical mismatches — totalValue is net of recorded SaleReturn refunds (the invoice itself is never mutated) |

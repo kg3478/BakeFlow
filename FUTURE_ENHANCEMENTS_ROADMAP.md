@@ -1,6 +1,6 @@
 # BakeFlow — Future Enhancements Roadmap
 
-**Purpose.** This is the single parking lot for everything deliberately left out of the launch programme — every deferred feature, parked fix and set-aside idea, recorded at the moment it was deferred, with its reason and the trigger that should bring it back. If an item is not written here, it was not deferred — it was forgotten, and that is the failure this document exists to prevent.
+**Purpose.** This is the single list of everything still left to work on — the next committed build, the Phase 2 expansion rings, deferred fixes and the polish backlog — each item with its reason and the trigger that should bring it back. When an item is built, it leaves this document and lands in the module documentation. If work is not written here, it is not planned.
 
 **Ground rules (owner, 3 Dec 2026) — these govern every build, including everything in this document when its turn comes:**
 
@@ -11,9 +11,17 @@
 
 ---
 
-## 1. Phase 2 rings — build in the order real customers ask
+## 1. Next build — Razorpay subscription billing (Build 4)
 
-The launch programme (see `14_product_tiers_and_roadmap.md`) ships the tier engine, Ready Stock and subscription billing. These rings widen the product afterwards; none of them blocks a launch, and several need post-launch data to be built well.
+The tier engine, email-OTP onboarding and Ready Stock are live; billing is the one launch piece left. Full design in `docs/14_product_tiers_and_roadmap.md`.
+
+- Bakeries buy Tier 2 / Tier 3 on a Razorpay-hosted checkout; the ₹1 validation payment at onboarding runs through the same pipeline.
+- Webhooks (HMAC-verified, idempotent) activate, renew or lapse each tenant's plan automatically; the admin console shows plan, pilot days remaining and subscription status per bakery.
+- The owner's Razorpay account is activated (registered under BakeFlow and his name) and the **live** keys are already in Render — billing derives live-vs-test from the Key ID prefix, never from a label. Remaining owner step when the endpoint exists: register the webhook URL + events and add `RAZORPAY_WEBHOOK_SECRET` in Render.
+
+## 2. Phase 2 rings — build in the order real customers ask
+
+These widen the product after launch; none of them blocks it, and several need post-launch data to be built well.
 
 - **Collections ring** — a payment link on each invoice via the bakery's **own** Razorpay account (their revenue, their KYC); a webhook flips the invoice to **Paid**; pending / part-paid states give **dues tracking** with email reminders. *Why deferred:* it needs every bakery to complete its own Razorpay onboarding — a business process per bakery — and the owner scoped launch Razorpay to platform subscriptions only (3 Dec 2026). *Trigger:* bakeries asking "can my customer pay the invoice directly?" *Foundation already in place:* in-app invoice payment-status handling; the email channel for links and reminders.
 - **Buying ring** — supplier directory, per-supplier price history, one-tap reorder lists generated from low-stock alerts. *Foundation:* invoice scans already store supplier names and rates, so the price history starts accumulating from the first scan.
@@ -22,7 +30,7 @@ The launch programme (see `14_product_tiers_and_roadmap.md`) ships the tier engi
 - **Money follow-ons** — expense ledger, GST-ready sales export for the bakery's CA.
 - **Insight ring** — production vs sales vs wastage reports. *Foundation:* Ready Stock records every write-off **with its cost value** from day one, so this ring is a reporting layer, not a rebuild.
 
-## 2. Deferred fixes and infrastructure
+## 3. Deferred fixes and infrastructure
 
 - **WhatsApp production fix.** The current Twilio arrangement runs on short-lived credentials the owner regenerates every few days, so email replaced WhatsApp as the launch channel (3 Dec 2026). Paths when picked up: **Twilio production sender** (least code change) · **Meta WhatsApp Cloud API direct** (lowest running cost) · **a BSP — Interakt / AiSensy / Gupshup** (fastest onboarding) — plus one pre-approved invoice message template on any path (business-initiated messages outside the 24-hour customer window require templates). *Trigger:* customers asking for WhatsApp delivery, or the owner funding a production sender.
 - **Password-reset OTP by email.** Resets currently ride the WhatsApp OTP channel; the Resend mailer now exists, so reset OTPs can move to email on the same single mailer. *Trigger:* with the WhatsApp fix, or sooner if resets cause support pain.
@@ -31,7 +39,7 @@ The launch programme (see `14_product_tiers_and_roadmap.md`) ships the tier engi
 - **A human mailbox on bakeflow.in.** Sending needs no mailbox (Resend + DNS records only — no GoDaddy email purchase required). An inbox such as `support@bakeflow.in` (GoDaddy/Microsoft 365, Google Workspace, or Zoho) matters only when the owner wants to read and reply at a domain address. *Trigger:* customers replying to invoice emails, or support volume justifying it.
 - **Invoice PDF attached to the email.** The launch email carries the rendered invoice in HTML; attaching the printable PDF is a later nicety.
 
-## 3. Product polish backlog (from verified audits)
+## 4. Product polish backlog (from verified audits)
 
 - **GST-aware price suggestion** in the calculator — needs the verified GST treatment for bakery products established first; never guess a tax rate into a pricing tool.
 - **Delivery-charge line** on invoices.
@@ -39,13 +47,7 @@ The launch programme (see `14_product_tiers_and_roadmap.md`) ships the tier engi
 - **Saleable-yield costing** in the calculator (cost against what can actually be sold, not what was produced).
 - **Planned-vs-actual variance** for larger bakeries.
 - **Cosmetics noted in audits:** invoice-delete confirmation prompt, toast colour consistency, and the one observed ~85-second invoice scan (Gemini-side variance, 2 Dec 2026 — investigate only if it recurs).
-- **Returns and customer lifetime totals** (Build 3, 3 Dec 2026): a recorded return does not yet adjust the customer's `totalOrders`/`totalValue` — Build 3 deliberately keeps the original invoice intact for audit and records the refund on the return. Trigger: the Money ring, or the first bakery asking for customer-level refund reporting.
 
-## 4. Considered and set aside
+---
 
-- **Restaurant / bakery-café tier** (tables, reservations, dine-in POS) — considered and **dropped by the owner on 3 Dec 2026** as too big an ask. Recorded so the reasoning survives; reviving it is a fresh decision, not a continuation of this one.
-- **Multi-outlet stock** — Ready Stock launches single-outlet; multi-outlet is a Phase 2 question at the earliest.
-
-## 5. How this document stays alive
-
-Every deliberate deferral — in any build, audit or planning conversation — is added here **in the same pass** as the decision, with its reason and its trigger. When an item is built, it leaves this document and lands in the module documentation. Review this list whenever a build is planned: the trigger conditions, not enthusiasm, decide what gets built next.
+*Deliberate deferrals are added here in the same pass as the decision, with reason and trigger; built items leave this document for the module docs. (Ideas considered and set aside — e.g. the restaurant / bakery-café tier, dropped 3 Dec 2026 — are recorded in `docs/14_product_tiers_and_roadmap.md`, not here: this file lists only work still to do.)*

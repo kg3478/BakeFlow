@@ -24,7 +24,7 @@
 | 13 | [User Journey Maps](./13_user_journey.md) | Persona-driven step-by-step user journeys for Owner, Employee, and Customer |
 | 14 | [Product Tiers & Roadmap](./14_product_tiers_and_roadmap.md) | The three pricing tiers (Free Pilot / Core / Live Bakery), Ready Stock design, email messaging, Razorpay subscription billing, committed build order |
 | 15 | [Ready Stock](./15_ready_stock.md) | Tier 3 finished-goods batches: FEFO depletion, cut/convert, expiry + write-offs, retail register, returns, the two demo views |
-| — | [Future Enhancements Roadmap](./future_enhancements_roadmap.md) | Everything deliberately left out of the launch programme: Phase 2 rings, deferred fixes, polish backlog — each with its reason and trigger |
+| — | [Future Enhancements Roadmap](../FUTURE_ENHANCEMENTS_ROADMAP.md) | Everything still left to work on: Razorpay billing (Build 4), Phase 2 rings, deferred fixes, polish backlog — each with its reason and trigger |
 
 ---
 

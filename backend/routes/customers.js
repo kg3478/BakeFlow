@@ -10,6 +10,15 @@ router.get('/', async (req, res) => {
   try {
     const customers = await db.getAll('Customers');
     const invoices = await db.getAll('SalesInvoices');
+    const returns = await db.getAll('SaleReturns').catch(() => []);
+
+    // Refunds per invoice — lifetime value is what the customer actually paid,
+    // net of recorded returns (the invoice itself is never mutated).
+    const refundByInvoice = {};
+    for (const r of returns) {
+      if (r.deleted) continue;
+      refundByInvoice[r.invoiceId] = (refundByInvoice[r.invoiceId] || 0) + (Number(r.refundAmount) || 0);
+    }
 
     // Filter active customers
     const activeCustomers = customers.filter(c => !c.deleted);
@@ -19,7 +28,7 @@ router.get('/', async (req, res) => {
       const custInvoices = invoices.filter(inv => inv.customerId === cust.id && !inv.deleted);
       
       const actualOrders = custInvoices.length;
-      const actualValue = custInvoices.reduce((sum, inv) => sum + (Number(inv.totalAmount) || 0), 0);
+      const actualValue = Math.max(0, custInvoices.reduce((sum, inv) => sum + Math.max(0, (Number(inv.totalAmount) || 0) - (refundByInvoice[inv.id] || 0)), 0));
       
       let actualLastOrder = '';
       if (custInvoices.length > 0) {

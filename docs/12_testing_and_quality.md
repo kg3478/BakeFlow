@@ -16,7 +16,7 @@ The legacy in-repo test scripts (`test-admin.js`, `test-integration.js`, `test-i
 | Live functional suite | Full API journey against bakeflow.in (demo tenant, self-cleaning) | 57/57 |
 | Live attack battery | Default-password attempts, forged/expired/alg-none tokens, CORS reflection, admin access with a demo token, scan upload abuse | 24/24 blocked |
 
-Local total: **248 automated checks, 0 failures** (including the 34-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, tier gate — and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo.
+Local total: **253 automated checks, 0 failures** (including the 39-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, returns-net customer lifetime totals, tier gate — and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo.
 
 ---
 

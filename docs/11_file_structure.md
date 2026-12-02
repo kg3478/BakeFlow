@@ -6,8 +6,7 @@
 BakeFlow/
 │
 ├── README.md                          # Project overview and quick start
-├── DATABASE_SETUP.md                  # Database setup instructions
-├── DEPLOYMENT_CHECKLIST.md           # Step-by-step deployment guide
+├── FUTURE_ENHANCEMENTS_ROADMAP.md     # Everything still left to work on, with reasons + triggers
 ├── .gitignore                         # Git ignore rules
 │
 ├── docs/                              # 📁 Project Documentation (this folder)
