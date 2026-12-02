@@ -17,6 +17,9 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { name, cat, unit, rate } = req.body;
+    if (!name || !cat || !unit) {
+      return res.status(400).json({ error: 'Name, category and unit are required to add an ingredient.' });
+    }
     const item = {
       id: `ing-${Date.now()}`,
       name,

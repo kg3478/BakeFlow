@@ -16,6 +16,9 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { name, type, size, rate, vendor } = req.body;
+    if (!name || !type) {
+      return res.status(400).json({ error: 'Name and type are required to add a packaging item.' });
+    }
     const item = {
       id: `pack-${Date.now()}`,
       name,

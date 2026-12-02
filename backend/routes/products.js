@@ -14,6 +14,9 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { name, cat, emoji, cost, sell } = req.body;
+    if (!name) {
+      return res.status(400).json({ error: 'Product name is required.' });
+    }
     const costN = Number(cost) || 0;
     const sellN = Number(sell) || 0;
     const margin = costN > 0 ? Math.round(((sellN - costN) / costN) * 100) : 0;
