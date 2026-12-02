@@ -208,7 +208,7 @@
         <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;">sales generated</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Avg. Profit Margin</div>
+        <div class="stat-label">Avg. Markup</div>
         <div class="stat-value green" id="dash-margin">—</div>
         <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;">across products</div>
       </div>
@@ -226,7 +226,7 @@
         <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;">calculations saved</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Highest Margin</div>
+        <div class="stat-label">Highest Markup</div>
         <div class="stat-value rose" id="dash-top" style="font-size:18px;">—</div>
         <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;">best performing</div>
       </div>
@@ -264,7 +264,7 @@
     <div class="card">
       <div class="card-title">Product Catalog Overview</div>
       <table>
-        <thead><tr><th>Product</th><th>Category</th><th>Cost Price</th><th>Selling Price</th><th>Margin</th><th>Status</th></tr></thead>
+        <thead><tr><th>Product</th><th>Category</th><th>Cost Price</th><th>Selling Price</th><th>Markup</th><th>Status</th></tr></thead>
         <tbody id="catalog-table-body"></tbody>
       </table>
     </div>
@@ -439,7 +439,7 @@
             <span style="font-weight:500;color:var(--bo-gold-dark);">₹<span id="labour-total">0.00</span></span>
           </div>
         </div>
-        <div class="card" style="margin-bottom:16px; display:none;">
+        <div class="card" style="margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
             <div class="card-title" style="margin:0;">Overheads &amp; Utilities <span style="font-size:11px;font-weight:400;color:var(--bo-muted);font-family:'DM Sans',sans-serif;">(Operating Cost)</span></div>
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--bo-muted);">
@@ -512,15 +512,17 @@
           <!-- Grand Total -->
           <div class="cost-row total" style="margin-top:6px;"><span>Total Cost Price</span><span class="cost-val">₹<span id="r-cost">0.00</span></span></div>
           <div class="cost-row"><span class="cost-label" style="font-size:12px;">Per Serving</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-per-serving">0.00</span></span></div>
+          <div class="cost-row" id="per-piece-row" style="display:none;"><span class="cost-label" style="font-size:12px;">Per Piece Cost</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-per-piece">0.00</span></span></div>
           <div class="cost-row"><span class="cost-label" style="font-size:12px;">Break-even Price</span><span style="font-size:12px;color:var(--bo-muted);">₹<span id="r-breakeven">0.00</span></span></div>
         </div>
         <div class="card" style="margin-bottom:16px;">
           <div class="card-title">Selling Price Calculator</div>
-          <div class="form-group"><label class="form-label">Target Profit Margin</label>
+          <div class="form-group"><label class="form-label">Target Markup on Cost</label>
             <div style="display:flex;align-items:center;gap:10px;">
               <input type="range" id="margin-slider" min="10" max="150" value="60" step="5" oninput="document.getElementById('margin-pct-val').textContent=this.value+'%';recalculate()">
               <span class="range-val" id="margin-pct-val">60%</span>
             </div>
+            <div style="font-size:11px;color:var(--bo-muted);margin-top:4px;">Markup is added on top of cost. Your true margin and food cost % are shown below the price.</div>
           </div>
           <div class="form-group"><label class="form-label">Pricing Rule</label>
             <select id="price-rule" onchange="recalculate()">
@@ -536,7 +538,10 @@
             <span>Suggested Selling Price</span><span class="cost-val" style="color:var(--bo-success);">₹<span id="r-selling">0</span></span>
           </div>
           <div class="cost-row profit"><span class="cost-label">Profit Amount</span><span class="cost-val" style="color:var(--bo-success);">₹<span id="r-profit">0</span></span></div>
-          <div class="cost-row profit"><span class="cost-label">Profit %</span><span class="cost-val" style="color:var(--bo-success);"><span id="r-profit-pct">0</span>%</span></div>
+          <div class="cost-row profit"><span class="cost-label">Markup on Cost</span><span class="cost-val" style="color:var(--bo-success);"><span id="r-profit-pct">0</span>%</span></div>
+          <div class="cost-row profit"><span class="cost-label">True Margin (on price)</span><span class="cost-val" style="color:var(--bo-success);"><span id="r-true-margin">0</span>%</span></div>
+          <div class="cost-row profit"><span class="cost-label">Food Cost %</span><span class="cost-val"><span id="r-food-cost">0</span>%</span></div>
+          <div class="cost-row profit" id="per-piece-price-row" style="display:none;"><span class="cost-label">Price per Piece (batch of <span id="per-piece-batch">1</span>)</span><span class="cost-val">₹<span id="r-per-piece-price">0</span></span></div>
           <div class="cost-row profit" style="border:none;"><span class="cost-label">Wholesale Price (−20%)</span><span class="cost-val">₹<span id="r-wholesale">0</span></span></div>
         </div>
         <div class="card" style="margin-bottom:16px;">
@@ -1032,20 +1037,20 @@
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-label">Avg. Cost Price</div><div class="stat-value gold" id="rep-avg-cost">₹0</div></div>
         <div class="stat-card"><div class="stat-label">Avg. Selling Price</div><div class="stat-value" id="rep-avg-sell">₹0</div></div>
-        <div class="stat-card"><div class="stat-label">Best Margin Product</div><div class="stat-value green" style="font-size:16px;" id="rep-best-margin">—</div></div>
+        <div class="stat-card"><div class="stat-label">Best Markup Product</div><div class="stat-value green" style="font-size:16px;" id="rep-best-margin">—</div></div>
         <div class="stat-card"><div class="stat-label">Highest Cost Product</div><div class="stat-value rose" style="font-size:16px;" id="rep-highest-cost">—</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
         <div class="card"><div class="card-title">Profitability by Category (Catalog)</div><div id="profitability-chart"></div></div>
         <div class="card">
-          <div class="card-title">Margin Distribution Histogram</div>
+          <div class="card-title">Markup Distribution Histogram</div>
           <div id="catalog-margin-histogram" style="display:flex;align-items:flex-end;justify-content:space-between;height:180px;padding-top:20px;border-bottom:1px solid var(--bo-border);"></div>
           <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--bo-muted);margin-top:6px;">
-            <span>0-20% Margin</span>
+            <span>0-20% Markup</span>
             <span>20-40%</span>
             <span>40-60%</span>
             <span>60-80%</span>
-            <span>80%+ Margin</span>
+            <span>80%+ Markup</span>
           </div>
         </div>
       </div>

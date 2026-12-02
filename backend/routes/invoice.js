@@ -99,8 +99,13 @@ router.post('/scan', enforceQuota, async (req, res) => {
 
     const prompt = `This is a purchase invoice for a bakery/food business.
 Extract ALL line items and return ONLY a valid JSON array.
-Format each item as: {"name": "...", "quantity": 0, "unit": "...", "unitPrice": 0, "totalPrice": 0}
-If unit is missing, infer from context (kg, g, litre, ml, piece, packet, box).
+Format each item as: {"name": "...", "quantity": 0, "unit": "...", "packSize": 0, "packUnit": "...", "unitPrice": 0, "totalPrice": 0}
+Rules:
+- "name" is the product name WITHOUT its pack size or weight. Example: for "Amul Butter Unsalted 500g" return name "Amul Butter Unsalted", packSize 500, packUnit "g".
+- "quantity" is how many packs/items were bought. "packSize" is the size of ONE pack and "packUnit" is that size's unit (one of: g, kg, ml, litre, piece).
+- If an item is sold loose by weight or volume (e.g. 2 kg of sugar), set packSize to 1 and packUnit to that weight/volume unit, with "quantity" as the amount bought.
+- If no pack size is printed or none applies, set packSize to 1 and packUnit to "piece".
+- "unitPrice" is the price of ONE pack/item. If unit is missing, infer from context (kg, g, litre, ml, piece, packet, box).
 Return ONLY the JSON array with no explanation, no markdown, no extra text.`;
 
     const body = {

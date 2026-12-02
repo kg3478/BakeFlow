@@ -124,16 +124,19 @@ router.delete('/:id/hard', async (req, res) => {
   }
 });
 
-// POST - atomic decrement stock
+// POST - decrement stock (floored at zero — stock must never go negative)
 router.post('/:id/decrement', async (req, res) => {
   try {
     const amount = Number(req.body.amount) || 0;
+    const current = await db.prisma.packaging.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ error: 'Not found' });
+    const applied = Math.min(amount, Math.max(0, Number(current.stockQty) || 0));
     const updated = await db.prisma.packaging.update({
       where: { id: req.params.id },
-      data: { stockQty: { decrement: amount } }
+      data: { stockQty: Math.max(0, (Number(current.stockQty) || 0) - amount) }
     });
-    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${amount} (New: ${updated.stockQty})`, req.user?.name||'', req.user?.email||'', 'Packaging', updated.id);
-    res.json(strip(updated));
+    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${applied} (New: ${updated.stockQty})`, req.user?.name||'', req.user?.email||'', 'Packaging', updated.id);
+    res.json({ ...strip(updated), appliedAmount: applied, clamped: applied < amount });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

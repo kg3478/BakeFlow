@@ -56,9 +56,10 @@ router.get('/products', async (req, res) => {
           name: true,
           cat: true,
           emoji: true,
-          sell: true,
-          cost: true,
-          margin: true
+          sell: true
+          // cost and margin are deliberately NOT exposed: an API key is
+          // typically embedded in a public website, so anyone holding it
+          // could otherwise read the bakery's cost structure.
         },
         orderBy: { name: 'asc' }
       });
@@ -112,10 +113,11 @@ router.post('/orders', async (req, res) => {
 
   await withTenant(req.tenantId, async () => {
     try {
-      // Compute totals
+      // Compute totals (accept both `price` and `unitPrice` per item —
+      // integrators naturally send either; silently pricing at ₹0 is worse)
       let subtotal = 0;
       for (const item of items) {
-        subtotal += (item.price || 0) * (item.qty || 1);
+        subtotal += (item.price ?? item.unitPrice ?? 0) * (item.qty || 1);
       }
 
       // Get next invoice number atomically

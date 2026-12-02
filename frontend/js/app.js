@@ -368,6 +368,23 @@ function deleteOverheadRole(idx) {
   deriveSettingsRates();
 }
 
+// Cost of one effort point for the calculator's Simple labour method:
+// the day's total direct-labour cost divided by the day's effort points.
+// Mirrors the derived effort rate shown on the Labour Settings page.
+// (This function was missing entirely — choosing the Simple method made
+// recalculate() throw and left stale totals on screen and in saved orders.)
+function getLabourCostPerEffortPoint() {
+  if (!labourSettings || !Array.isArray(labourSettings.roles)) return 0;
+  const workingDays = labourSettings.workingDays || 26;
+  const dailyEffortPoints = labourSettings.dailyEffortPoints || 10;
+  let totalMonthlyLabourCost = 0;
+  labourSettings.roles.forEach(r => {
+    totalMonthlyLabourCost += (r.staffCount || 0) * (r.monthlySalary || 0);
+  });
+  if (workingDays <= 0 || dailyEffortPoints <= 0) return 0;
+  return (totalMonthlyLabourCost / workingDays) / dailyEffortPoints;
+}
+
 function deriveSettingsRates() {
   if (!labourSettings) return;
   
@@ -482,6 +499,12 @@ function deriveOperatingExpensesRates(totalMonthlyLabourCost = 0) {
   
   const sHourly = document.getElementById('summary-hourly-cost');
   if (sHourly) sHourly.textContent = totalHours > 0 ? Math.round(totalMonthlyOverhead / totalHours).toLocaleString('en-IN') : '0';
+
+  // Publish the derived hourly overhead rate for the cost calculator,
+  // which allocates each product its share per active production hour.
+  window._derivedOverheadHourly = totalHours > 0 ? (totalMonthlyOverhead / totalHours) : 0;
+  const ohRateInput = document.getElementById('overhead-rate');
+  if (ohRateInput) ohRateInput.value = window._derivedOverheadHourly.toFixed(2);
   
   const dOverhead = document.getElementById('derived-overhead-rate-display');
   if (dOverhead) dOverhead.textContent = Math.round(totalMonthlyOverhead).toLocaleString('en-IN');
@@ -567,7 +590,7 @@ function renderProductCatalog() {
       <div class="pc-name">${p.name}${isDeleted?'<span class="deleted-tag"> Deleted</span>':''}</div>
       <div class="pc-cat">${p.cat}</div>
       <div class="pc-price">Cost: ₹${p.cost} → Sell: ₹${p.sell}</div>
-      <div class="pc-margin">Margin: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${p.sell-p.cost}</span></div>
+      <div class="pc-margin">Markup: ${p.margin}% <span style="color:var(--bo-muted);">| Profit: ₹${p.sell-p.cost}</span></div>
       <div style="display:flex;gap:6px;margin-top:10px;">
         ${isDeleted
           ? `<button class="btn btn-sm btn-success-solid" style="flex:1;justify-content:center;" onclick="restoreCatalogProduct(${realIdx})"><i class="ti ti-restore"></i> Restore</button>
@@ -1507,6 +1530,17 @@ function showAddProduct() {
   var calcCost = parseFloat(document.getElementById('r-cost').textContent) || 0;
   var calcSell = parseFloat(document.getElementById('r-selling').textContent) || 0;
   var calcName = document.getElementById('calc-name').value || '';
+  // The calculator works in batch totals; the catalog sells per piece.
+  // For a batch of N, store the per-piece cost and price — otherwise a
+  // 12-piece batch lands in the catalog priced as a single piece and
+  // every report built on it is wrong by the batch size.
+  var batchSize = parseFloat(document.getElementById('calc-batch')?.value) || 1;
+  var batchNote = '';
+  if (batchSize > 1) {
+    calcCost = Math.round((calcCost / batchSize) * 100) / 100;
+    calcSell = Math.round((calcSell / batchSize) * 100) / 100;
+    batchNote = `<div style="font-size:11.5px;color:var(--bo-muted);background:rgba(196,154,60,0.08);border-radius:6px;padding:6px 10px;margin-top:6px;">Batch of ${batchSize} — the prices below are <strong>per piece</strong> (batch totals ÷ ${batchSize}), ready for per-piece selling.</div>`;
+  }
   openModal(`
     <div class="modal-header"><h3>Add Product to Catalog</h3><button class="btn btn-sm" onclick="closeModalBtn()"><i class="ti ti-x"></i></button></div>
     <div class="modal-body">
@@ -1520,6 +1554,7 @@ function showAddProduct() {
           <div class="form-group"><label class="form-label required">Cost Price (₹)</label><input type="number" id="new-prod-cost" required min="0" step="0.01" value="${calcCost}"></div>
           <div class="form-group"><label class="form-label required">Selling Price (₹)</label><input type="number" id="new-prod-sell" required min="0" step="0.01" value="${calcSell}"></div>
         </div>
+        ${batchNote}
         <button type="submit" class="btn btn-gold" style="width:100%;justify-content:center;margin-top:10px;"><i class="ti ti-plus"></i> Add Product to Catalog</button>
       </form>
     </div>`);
@@ -1663,7 +1698,34 @@ function getConversionFactorV2(itemName, masterUnit, targetUnit) {
       return targetVal / pkg.val;
     }
   }
-  return getUnitConversionFactor(masterUnit, targetUnit);
+  const std = getUnitConversionFactor(masterUnit, targetUnit);
+  if (std !== 1) return std;
+  // Cross-family conversions the plain table cannot do (it silently
+  // returned 1, costing e.g. 1 ml of honey as 1 g). Use ingredient
+  // densities for weight↔volume, and ~50 g for a piece of egg.
+  // Factor semantics match the table: rate-per-target = rate-per-master × f,
+  // and qty-in-master = qty-in-target × f, with f = base(target)/base(master)
+  // where base() expresses one unit of the ingredient in grams.
+  const DENSITIES = [ // grams per ml, matched by name keyword
+    [/honey/, 1.42], [/condensed\s*milk/, 1.30], [/syrup|treacle/, 1.30],
+    [/jam|marmalade/, 1.33], [/oil|ghee/, 0.92], [/milk|cream|curd|yogurt|yoghurt|buttermilk/, 1.03],
+    [/water|juice|essence|extract|vanilla/, 1.00]
+  ];
+  const nameL = (itemName || '').toLowerCase();
+  let density = null;
+  for (const [re, d] of DENSITIES) { if (re.test(nameL)) { density = d; break; } }
+  const basePer = (unit) => {
+    if (unit === 'g' || unit === 'gm') return 1;
+    if (unit === 'kg') return 1000;
+    if (unit === 'ml') return density;
+    if (unit === 'litre' || unit === 'l') return density != null ? density * 1000 : null;
+    if (unit === 'piece' || unit === 'pieces' || unit === 'pc' || unit === 'pcs') return /egg/.test(nameL) ? 50 : null;
+    return null;
+  };
+  const bm = basePer(masterUnit);
+  const bt = basePer(targetUnit);
+  if (bm != null && bt != null && bm > 0) return bt / bm;
+  return std;
 }
 
 function getUnitConversionFactor(masterUnit,targetUnit){
@@ -1813,14 +1875,28 @@ function recalculate(){
     document.getElementById('r-labour').textContent = labourTotal.toFixed(2);
   }
 
-  // Overheads — Completely removed from product cost calculation
+  // Overheads — this product's share of the monthly operating-cost pool,
+  // allocated per active production hour at the derived hourly rate from
+  // Overhead Settings, included only when the toggle is on. (This block
+  // previously hard-coded the share to zero, so the pool built on the
+  // Overhead Settings page never reached any product's cost.)
   var overheadInCost = 0;
-  if (document.getElementById('overhead-total')) document.getElementById('overhead-total').textContent = '0.00';
-  if (document.getElementById('r-overhead')) document.getElementById('r-overhead').textContent = '0.00';
+  var ohToggle = document.getElementById('overhead-include-toggle');
+  var ohHours = activeMins / 60;
+  if (ohToggle && ohToggle.checked) {
+    if (window._derivedOverheadHourly == null && typeof deriveOperatingExpensesRates === 'function') {
+      try { deriveOperatingExpensesRates(); } catch (e) { /* settings not loaded yet */ }
+    }
+    var ohRate = (window._derivedOverheadHourly != null) ? window._derivedOverheadHourly
+      : (parseFloat(document.getElementById('overhead-rate')?.value) || 0);
+    overheadInCost = ohRate * ohHours;
+  }
+  if (document.getElementById('overhead-total')) document.getElementById('overhead-total').textContent = overheadInCost.toFixed(2);
+  if (document.getElementById('r-overhead')) document.getElementById('r-overhead').textContent = overheadInCost.toFixed(2);
   var ohTimeDisplay = document.getElementById('overhead-time-display');
-  if (ohTimeDisplay) ohTimeDisplay.textContent = '0.0 hrs';
+  if (ohTimeDisplay) ohTimeDisplay.textContent = ohHours.toFixed(1) + ' hrs';
   var ohRow = document.getElementById('overhead-breakdown-row');
-  if (ohRow) ohRow.style.display = 'none';
+  if (ohRow) ohRow.style.display = overheadInCost > 0 ? '' : 'none';
 
   // COGS subtotal (Direct only)
   var cogsTotal = rawTotal + decoTotal + packTotal + labourTotal;
@@ -1854,6 +1930,29 @@ function recalculate(){
   document.getElementById('r-profit').textContent=profit.toFixed(0);
   document.getElementById('r-profit-pct').textContent=profitPct.toFixed(1);
   document.getElementById('r-wholesale').textContent=(finalSell*0.8).toFixed(0);
+
+  // Honest companions to the markup figure above (the slider sets markup
+  // on cost, not margin): true margin is profit as a share of the selling
+  // price, and food cost % is ingredient cost as a share of the selling
+  // price — the benchmark bakers are actually judged against.
+  var trueMarginEl = document.getElementById('r-true-margin');
+  if (trueMarginEl) trueMarginEl.textContent = finalSell > 0 ? (profit / finalSell * 100).toFixed(1) : '0.0';
+  var foodCostEl = document.getElementById('r-food-cost');
+  if (foodCostEl) foodCostEl.textContent = finalSell > 0 ? ((rawTotal + decoTotal) / finalSell * 100).toFixed(1) : '0.0';
+
+  // Per-piece figures for batch production (batch price alone misleads
+  // when a batch makes more than one sellable piece).
+  var perPieceRow = document.getElementById('per-piece-row');
+  var perPiecePriceRow = document.getElementById('per-piece-price-row');
+  if (perPieceRow || perPiecePriceRow) {
+    if (batchSize > 1) {
+      if (perPieceRow) { perPieceRow.style.display = ''; document.getElementById('r-per-piece').textContent = (grandCost / batchSize).toFixed(2); }
+      if (perPiecePriceRow) { perPiecePriceRow.style.display = ''; document.getElementById('r-per-piece-price').textContent = (finalSell / batchSize).toFixed(0); document.getElementById('per-piece-batch').textContent = batchSize; }
+    } else {
+      if (perPieceRow) perPieceRow.style.display = 'none';
+      if (perPiecePriceRow) perPiecePriceRow.style.display = 'none';
+    }
+  }
 
   renderCompositionBars(grandCost,{'Raw Materials':rawTotal,'Decoration':decoTotal,'Packaging':packTotal,'Direct Labour':labourTotal,'Overheads (Op.)':overheadInCost,'Wastage/Buffer':wastageTotal,'Misc':misc});
 }
@@ -2030,7 +2129,7 @@ async function saveOrder(){
     date:new Date().toLocaleDateString('en-IN'),
     timestamp:Date.now(),
     batchSize:+(document.getElementById('calc-batch').value)||1,
-    servings:+(document.getElementById('calc-servings').value)||8,
+    servings:+(document.getElementById('calc-servings').value)||1,
     categoryDetails:getCategoryDetails(),
     ingredients:JSON.parse(JSON.stringify(ingredients)),
     decorations:JSON.parse(JSON.stringify(decorations)),
@@ -2049,13 +2148,13 @@ async function saveOrder(){
       hours:parseFloat(document.getElementById('labour-hours').textContent)||0,
       totalCost:parseFloat(document.getElementById('r-labour').textContent)||0
     },
-    overheads:{elec:0,gas:0,water:0,rent:0,admin:0,delivery:0,rate:0,totalCost:0},
+    overheads:{elec:0,gas:0,water:0,rent:0,admin:0,delivery:0,rate:+(document.getElementById('overhead-rate')?.value)||0,totalCost:parseFloat(document.getElementById('r-overhead')?.textContent)||0},
     wastage:{pct:+(document.getElementById('wastage-pct').value)||0,bufferPct:+(document.getElementById('buffer-pct').value)||0,totalCost:parseFloat(document.getElementById('r-wastage').textContent)||0},
     misc:{cost:+(document.getElementById('misc-cost').value)||0,notes:document.getElementById('misc-notes').value||''},
     outputWeight:+(document.getElementById('calc-output-weight')?.value)||0,
     outputUnit:document.getElementById('calc-output-unit')?.value||'g',
     ovenBatches: 1,
-    includeOverhead: false,
+    includeOverhead: !!(document.getElementById('overhead-include-toggle')?.checked),
     summary:{rawCost:parseFloat(document.getElementById('r-raw').textContent)||0,decoCost:parseFloat(document.getElementById('r-deco').textContent)||0,packCost:parseFloat(document.getElementById('r-pack').textContent)||0,cogsTotal:parseFloat(document.getElementById('r-cogs')?.textContent)||0,totalCost:parseFloat(document.getElementById('r-cost').textContent)||0,perServing:parseFloat(document.getElementById('r-per-serving').textContent)||0,breakeven:parseFloat(document.getElementById('r-breakeven').textContent)||0,targetMargin:+(document.getElementById('margin-slider').value)||60,pricingRule:document.getElementById('price-rule').value,sellingPrice:parseFloat(document.getElementById('r-selling').textContent)||0,profitAmount:parseFloat(document.getElementById('r-profit').textContent)||0,profitPct:parseFloat(document.getElementById('r-profit-pct').textContent)||0},
     rateSnapshot:snapshot
   };
@@ -3177,24 +3276,93 @@ async function runScan() {
   }
 }
 
+// ── Scan pack-size helpers ─────────────────────────────────────
+// A purchase line is a product bought in packs: stock must be added in the
+// master item's base unit (packs × pack size, converted), never as a raw
+// pack count, and different pack sizes of one product are one commodity.
+function normalizeScanUnit(u) {
+  const s = (u || '').toString().trim().toLowerCase().replace(/\.$/, '');
+  if (['g', 'gm', 'gms', 'gram', 'grams'].includes(s)) return 'g';
+  if (['kg', 'kgs', 'kilogram', 'kilograms'].includes(s)) return 'kg';
+  if (['ml', 'millilitre', 'millilitres', 'milliliter', 'milliliters'].includes(s)) return 'ml';
+  if (['l', 'ltr', 'litre', 'litres', 'liter', 'liters'].includes(s)) return 'litre';
+  if (['piece', 'pieces', 'pc', 'pcs', 'no', 'nos', 'unit', 'units', 'packet', 'packets', 'pkt', 'box', 'boxes'].includes(s)) return 'piece';
+  return s; // unknown unit: only an exact match will convert
+}
+
+function parseScanPack(item) {
+  // Prefer the pack fields returned by the scanner; otherwise recover the
+  // pack size from the product name itself (e.g. "Amul Butter Unsalted 500g")
+  let packSize = parseFloat(item && item.packSize) || 0;
+  let packUnit = normalizeScanUnit(item && (item.packUnit || item.unit));
+  let cleanName = (item && item.name) || '';
+  if (!(packSize > 0)) {
+    const m = cleanName.match(/(\d+(?:\.\d+)?)\s*(kg|gms|gm|grams|gram|g|ml|ltr|litres|litre|liters|liter|l|pcs|pc|pieces|piece|nos|pack|pkt|packet)s?\.?\s*\)?\s*$/i);
+    if (m) {
+      packSize = parseFloat(m[1]) || 0;
+      packUnit = normalizeScanUnit(m[2]);
+    }
+  }
+  if (packSize > 0) {
+    const stripped = extractCanonicalName(cleanName);
+    if (stripped && stripped.length >= 2) cleanName = stripped;
+  }
+  if (!(packSize > 0)) packSize = 1;
+  if (!packUnit) packUnit = 'piece';
+  return { cleanName, packSize, packUnit };
+}
+
+function convertScanQty(value, fromUnit, toUnit) {
+  if (!isFinite(value)) return null;
+  if (fromUnit === toUnit) return value;
+  const mass = { g: 1, kg: 1000 };
+  const vol  = { ml: 1, litre: 1000 };
+  if (mass[fromUnit] && mass[toUnit]) return value * mass[fromUnit] / mass[toUnit];
+  if (vol[fromUnit] && vol[toUnit])  return value * vol[fromUnit] / vol[toUnit];
+  return null; // incompatible units (e.g. grams into pieces): caller falls back
+}
+
+function refreshScanAdds(i) {
+  const el = document.getElementById(`scan-adds-${i}`);
+  if (!el) return;
+  const qty  = parseFloat(document.getElementById(`scan-qty-${i}`).value) || 0;
+  const pack = parseFloat(document.getElementById(`scan-pack-${i}`).value) || 1;
+  const unit = document.getElementById(`scan-packunit-${i}`).value || 'piece';
+  const total = qty * pack;
+  el.textContent = `Adds ${total % 1 === 0 ? total : total.toFixed(2)} ${unit} to stock`;
+}
+
 function renderScanResults(items) {
   document.getElementById('scan-results').style.display = 'block';
   if (items.length === 0) {
     document.getElementById('scan-items-list').innerHTML = '<div style="color:var(--bo-muted);font-size:13px;padding:10px 0;">No items detected. Try a clearer image.</div>';
     return;
   }
-  document.getElementById('scan-items-list').innerHTML = items.map((item, i) => `
-    <div style="display:grid;grid-template-columns:2fr 0.5fr 0.8fr 1fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(232,213,190,0.3);">
-      <input type="text" id="scan-name-${i}" value="${item.name}" style="font-size:12px;padding:4px 6px;">
-      <input type="number" id="scan-qty-${i}" value="${item.quantity || 1}" style="font-size:12px;padding:4px 6px;">
-      <input type="text" id="scan-unit-${i}" value="${item.unit || ''}" style="font-size:12px;padding:4px 6px;">
-      <input type="number" id="scan-price-${i}" value="${item.unitPrice || 0}" style="font-size:12px;padding:4px 6px;">
+  const header = `
+    <div style="display:grid;grid-template-columns:2fr 0.5fr 0.6fr 0.7fr 0.9fr 1fr auto;gap:6px;margin-bottom:4px;font-size:10.5px;color:var(--bo-muted);text-transform:uppercase;letter-spacing:0.03em;">
+      <div>Product</div><div>Packs</div><div>Pack size</div><div>Unit</div><div>₹ / pack</div><div>Type</div><div></div>
+    </div>`;
+  document.getElementById('scan-items-list').innerHTML = header + items.map((item, i) => {
+    const pack = parseScanPack(item);
+    const unitChoices = ['g', 'kg', 'ml', 'litre', 'piece'];
+    if (!unitChoices.includes(pack.packUnit)) unitChoices.push(pack.packUnit);
+    const unitOptions = unitChoices.map(u => `<option value="${u}" ${pack.packUnit === u ? 'selected' : ''}>${u}</option>`).join('');
+    return `
+    <div style="display:grid;grid-template-columns:2fr 0.5fr 0.6fr 0.7fr 0.9fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(232,213,190,0.3);">
+      <input type="text" id="scan-name-${i}" value="${pack.cleanName}" style="font-size:12px;padding:4px 6px;" title="Product name (without pack size)">
+      <input type="number" id="scan-qty-${i}" value="${item.quantity || 1}" style="font-size:12px;padding:4px 6px;" title="Number of packs bought" oninput="refreshScanAdds(${i})">
+      <input type="number" id="scan-pack-${i}" value="${pack.packSize}" style="font-size:12px;padding:4px 6px;" title="Size of one pack" oninput="refreshScanAdds(${i})">
+      <select id="scan-packunit-${i}" style="font-size:12px;padding:4px 6px;" title="Pack unit" onchange="refreshScanAdds(${i})">${unitOptions}</select>
+      <input type="number" id="scan-price-${i}" value="${item.unitPrice || 0}" style="font-size:12px;padding:4px 6px;" title="Price per pack">
       <select id="scan-type-${i}" style="font-size:12px;padding:4px 6px;">
         <option value="ingredient" ${item.type !== 'packaging' ? 'selected' : ''}>Ingredient</option>
         <option value="packaging" ${item.type === 'packaging' ? 'selected' : ''}>Packaging</option>
       </select>
       <input type="checkbox" id="scan-check-${i}" checked style="width:16px;height:16px;accent-color:var(--bo-gold);">
-    </div>`).join('');
+      <div id="scan-adds-${i}" style="grid-column:1/-1;font-size:11px;color:var(--bo-muted);margin-top:-2px;"></div>
+    </div>`;
+  }).join('');
+  items.forEach((_, i) => refreshScanAdds(i));
 }
 
 async function confirmScanImport() {
@@ -3215,32 +3383,66 @@ async function confirmScanImport() {
   for (let i = 0; i < _scanItems.length; i++) {
     if (!document.getElementById(`scan-check-${i}`).checked) continue;
     const name  = document.getElementById(`scan-name-${i}`).value.trim();
-    const qty   = parseInt(document.getElementById(`scan-qty-${i}`).value) || 1;
-    const unit  = document.getElementById(`scan-unit-${i}`).value || 'piece';
+    const qty   = parseFloat(document.getElementById(`scan-qty-${i}`).value) || 1;
+    const packSize = parseFloat(document.getElementById(`scan-pack-${i}`).value) || 1;
+    const packUnit = normalizeScanUnit(document.getElementById(`scan-packunit-${i}`).value);
     const price = parseFloat(document.getElementById(`scan-price-${i}`).value) || 0;
     const type  = document.getElementById(`scan-type-${i}`).value;
     if (!name) continue;
 
     const normScanned = normalizeName(name);
+    const canonScanned = normalizeName(extractCanonicalName(name));
+    // Stock this line adds, expressed in the pack unit: packs × size of one pack
+    const addedInPackUnit = qty * packSize;
+
+    // Match a master item by exact name, else by canonical name (the same
+    // product previously saved under a different pack-size name), if unique
+    const findScanMatch = (master) => {
+      let hit = master.find(m => !m.deleted && normalizeName(m.name) === normScanned);
+      if (!hit && canonScanned.length > 3) {
+        const cands = master.filter(m => !m.deleted && normalizeName(extractCanonicalName(m.name)) === canonScanned);
+        if (cands.length === 1) hit = cands[0];
+      }
+      return hit;
+    };
+
+    // Restock a matched item: convert the purchase into the item's own unit
+    // and blend the spend into its rate (weighted average cost)
+    const restockExisting = async (existing, stockFn, rateFn) => {
+      const oldQty  = Number(existing.stockQty) || 0;
+      const oldRate = Number(existing.rate) || 0;
+      let added = convertScanQty(addedInPackUnit, packUnit, normalizeScanUnit(existing.unit));
+      const converted = added !== null;
+      if (!converted) added = qty; // incompatible units: keep the old pack-count behaviour
+      const newQty = oldQty + added;
+      const result = await stockFn(existing.id, newQty, Number(existing.minAlert) || 0);
+      existing.stockQty = result && result.stockQty !== undefined ? Number(result.stockQty) : newQty;
+      if (converted && price > 0 && added > 0 && newQty > 0) {
+        const newRate = (oldQty * oldRate + qty * price) / newQty;
+        if (isFinite(newRate) && Math.abs(newRate - oldRate) > 1e-9) {
+          if (!existing.rateHistory) existing.rateHistory = [];
+          existing.rateHistory.unshift({ date: new Date().toLocaleDateString('en-IN'), timestamp: Date.now(), oldRate, newRate });
+          await rateFn(existing.id, newRate, existing.rateHistory);
+          existing.rate = newRate;
+        }
+      }
+    };
 
     try {
       if (type === 'ingredient') {
-        const existing = ingredientsMaster.find(m => !m.deleted && normalizeName(m.name) === normScanned);
+        const existing = findScanMatch(ingredientsMaster);
         if (existing) {
           if (updateStock) {
-            const newQty = (Number(existing.stockQty) || 0) + qty;
-            const result = await API.updateIngredientStock(existing.id, newQty, Number(existing.minAlert) || 0);
-            // Update local array using the server-confirmed value
-            existing.stockQty = result && result.stockQty !== undefined ? Number(result.stockQty) : newQty;
-            updated++;
-          } else {
-            updated++;
+            await restockExisting(existing,
+              (id, q, m) => API.updateIngredientStock(id, q, m),
+              (id, r, h) => API.updateIngredientRate(id, r, h));
           }
+          updated++;
         } else {
-          const saved = await API.addIngredient({ name, cat: 'Other', unit, rate: price });
+          const saved = await API.addIngredient({ name, cat: 'Other', unit: packUnit, rate: packSize > 0 ? price / packSize : price });
           if (updateStock) {
-            await API.updateIngredientStock(saved.id, qty, 0);
-            saved.stockQty = qty;
+            await API.updateIngredientStock(saved.id, addedInPackUnit, 0);
+            saved.stockQty = addedInPackUnit;
           } else {
             saved.stockQty = 0;
           }
@@ -3249,21 +3451,19 @@ async function confirmScanImport() {
           imported++;
         }
       } else {
-        const existing = packagingMaster.find(m => !m.deleted && normalizeName(m.name) === normScanned);
+        const existing = findScanMatch(packagingMaster);
         if (existing) {
           if (updateStock) {
-            const newQty = (Number(existing.stockQty) || 0) + qty;
-            const result = await API.updatePackagingStock(existing.id, newQty, Number(existing.minAlert) || 0);
-            existing.stockQty = result && result.stockQty !== undefined ? Number(result.stockQty) : newQty;
-            updated++;
-          } else {
-            updated++;
+            await restockExisting(existing,
+              (id, q, m) => API.updatePackagingStock(id, q, m),
+              (id, r, h) => API.updatePackagingRate(id, r, h));
           }
+          updated++;
         } else {
-          const saved = await API.addPackaging({ name, type: 'Other', size: 'Standard', rate: price, vendor: 'Supplier' });
+          const saved = await API.addPackaging({ name, type: 'Other', size: 'Standard', rate: packSize > 0 ? price / packSize : price, vendor: 'Supplier' });
           if (updateStock) {
-            await API.updatePackagingStock(saved.id, qty, 0);
-            saved.stockQty = qty;
+            await API.updatePackagingStock(saved.id, addedInPackUnit, 0);
+            saved.stockQty = addedInPackUnit;
           } else {
             saved.stockQty = 0;
           }
@@ -3569,12 +3769,19 @@ async function sendSaleWhatsApp() {
   showToast('Saving invoice…');
   const saleId = await doSaveSale();
   if (!saleId) return;
-  await depleteInventoryForSaleItems(currentSaleItems);
+  const dep = await depleteInventoryForSaleItems(currentSaleItems);
+  if (dep && dep.depletedCount > 0) {
+    // Mark the invoice so a later delete restores stock — and only then.
+    try { await API.deductInventory(saleId); } catch (e) { console.warn('[Depletion] Could not mark invoice as deducted:', e.message); }
+  }
+  const stockNote = (dep && dep.unmatched && dep.unmatched.length)
+    ? ` Stock not adjusted for ${dep.unmatched.join(', ')} — no saved recipe with that name.`
+    : '';
   try {
     await API.sendSaleWhatsApp(saleId);
     salesInvoices = await API.getSales();
-    showToast('✅ WhatsApp sent & stock depleted!');
-  } catch(e) { showToast('WhatsApp failed: ' + e.message, true); }
+    showToast('✅ WhatsApp sent & stock updated!' + stockNote, !!stockNote);
+  } catch(e) { showToast('WhatsApp failed: ' + e.message + ' (Invoice was saved and stock updated.)' + stockNote, true); }
 }
 
 async function saveSaleInvoice() {
@@ -3582,16 +3789,24 @@ async function saveSaleInvoice() {
   if (currentSaleItems.length === 0) { showToast('Please add at least one item', true); return; }
   const id = await doSaveSale();
   if (id) {
-    await depleteInventoryForSaleItems(currentSaleItems);
-    showToast('✅ Invoice saved & stock depleted!');
+    const dep = await depleteInventoryForSaleItems(currentSaleItems);
+    if (dep && dep.depletedCount > 0) {
+      try { await API.deductInventory(id); } catch (e) { console.warn('[Depletion] Could not mark invoice as deducted:', e.message); }
+    }
+    if (dep && dep.unmatched && dep.unmatched.length) {
+      showToast(`✅ Invoice saved. Stock not adjusted for ${dep.unmatched.join(', ')} — no saved recipe with that name.`, true);
+    } else {
+      showToast('✅ Invoice saved & stock updated!');
+    }
     salesInvoices = await API.getSales();
     initSalesPage();
   }
 }
 
 async function depleteInventoryForSaleItems(items) {
-  if (!items || items.length === 0) return;
+  if (!items || items.length === 0) return { depletedCount: 0, unmatched: [] };
   let depletedCount = 0;
+  const unmatched = [];
 
   // Helper to normalize strings for exact matching
   function cleanStr(s) {
@@ -3605,6 +3820,7 @@ async function depleteInventoryForSaleItems(items) {
     const recipe = savedOrders.find(o => !o.deleted && cleanStr(o.name) === cleanStr(item.name));
     if (!recipe) {
       console.log('[Depletion] No recipe calculation found for item:', item.name);
+      unmatched.push(item.name);
       continue;
     }
 
@@ -3687,6 +3903,7 @@ async function depleteInventoryForSaleItems(items) {
       console.warn('[Depletion] Reload master items failed:', e.message);
     }
   }
+  return { depletedCount, unmatched };
 }
 
 async function restoreInventoryForSaleItems(items) {
@@ -3792,7 +4009,10 @@ async function doSaveSale() {
       } else {
         const rec = savedOrders.find(o => !o.deleted && o.name.toLowerCase().trim() === item.name.toLowerCase().trim());
         if (rec && rec.summary) {
-          cost = Number(rec.summary.totalCost) || 0;
+          // summary.totalCost is the cost of the WHOLE batch; costPrice is
+          // per piece (reports multiply it by qty sold), so divide by the
+          // batch size — otherwise batch products overstate cost N-fold.
+          cost = (Number(rec.summary.totalCost) || 0) / (Number(rec.batchSize) || 1);
         }
       }
     }
@@ -3899,13 +4119,16 @@ async function deleteSaleEntry(id) {
   const sale = salesInvoices.find(i => i.id === id);
   try {
     await API.deleteSale(id);
-    if (sale && sale.items) {
+    // Restore stock ONLY when this invoice actually had stock deducted.
+    // Restoring unconditionally created ingredients from nothing whenever
+    // an invoice's items had never matched a recipe (nothing deducted).
+    if (sale && sale.items && sale.inventoryDeducted) {
       await restoreInventoryForSaleItems(sale.items);
     }
     salesInvoices = salesInvoices.filter(i => i.id !== id);
     await loadCustomers(); // Reload customer database to sync totals
     renderInvoiceList();
-    showToast('Invoice deleted & stock restored');
+    showToast(sale && sale.inventoryDeducted ? 'Invoice deleted & stock restored' : 'Invoice deleted');
   } catch(err) { showToast('Delete failed', true); }
 }
 

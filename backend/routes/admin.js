@@ -390,14 +390,24 @@ router.put('/tenants/:id/approve', async (req, res) => {
       data: { password: null }
     });
 
-    // Seed defaults
+    // Seed defaults — must match the current frontend settings shape
+    // (DEFAULT_LABOUR / DEFAULT_OVERHEAD in frontend/js/app.js and
+    // backend/sheets/sheetsClient.js). The old legacy shapes made new
+    // bakeries open their settings to phantom defaults.
     await db.prisma.setting.create({
       data: {
         key: 'labour',
         tenantId: tenant.id,
         value: {
-          rates: { head: 200, deco: 180, pack: 100, delivery: 150, min: 100 },
-          times: { prep: 30, bake: 45, decoSimple: 30, decoComplex: 120, pack: 15 }
+          roles: [
+            { role: 'Baker', staffCount: 2, monthlySalary: 30000 },
+            { role: 'Cake Decorator', staffCount: 1, monthlySalary: 35000 },
+            { role: 'Production Helper', staffCount: 2, monthlySalary: 18000 }
+          ],
+          workingDays: 26,
+          workingHours: 8,
+          productiveTimePct: 75,
+          dailyEffortPoints: 10
         }
       }
     });
@@ -407,8 +417,16 @@ router.put('/tenants/:id/approve', async (req, res) => {
         key: 'overhead',
         tenantId: tenant.id,
         value: {
-          fixed: { rent: 15000, elec: 3000, gas: 1500, internet: 500, clean: 1000, days: 25, orders: 3 },
-          toggles: { elec: true, gas: true, water: true, rent: true, clean: true, depr: false, admin: false, gst: false }
+          roles: [
+            { role: 'Cashier & Sales', staffCount: 1, monthlySalary: 18000 },
+            { role: 'Delivery Partner', staffCount: 1, monthlySalary: 15000 }
+          ],
+          occupancy: { rent: 15000, society: 1000, other: 0 },
+          utilities: { electricity: 3000, gas: 1500, water: 500, fuel: 500, other: 0 },
+          admin: { internetPhone: 800, software: 1200, professional: 1000, insurance: 500, other: 0 },
+          marketing: { promo: 1500, commission: 2000, other: 0 },
+          delivery: { fuel: 1000, thirdParty: 1500, other: 0 },
+          maintenance: { repairs: 1000, cleaning: 1000, misc: 500 }
         }
       }
     });

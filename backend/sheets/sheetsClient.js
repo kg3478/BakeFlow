@@ -79,14 +79,33 @@ const DEFAULT_PRODUCTS = [
   {id:'prod-12',name:'Chocolate Box (10pc)', cat:'Chocolate Box',  emoji:'🍬', cost:350, sell:649, margin:46},
 ];
 
+// These MUST match the current settings shape the frontend uses
+// (see DEFAULT_LABOUR / DEFAULT_OVERHEAD in frontend/js/app.js).
+// The previous legacy shapes ({rates,times} / {fixed,toggles}) made every
+// newly seeded bakery fall back to phantom defaults in the settings UI.
 const DEFAULT_LABOUR = {
-  rates: { head: 200, deco: 180, pack: 100, delivery: 150, min: 100 },
-  times: { prep: 30, bake: 45, decoSimple: 30, decoComplex: 120, pack: 15 }
+  roles: [
+    { role: 'Baker', staffCount: 2, monthlySalary: 30000 },
+    { role: 'Cake Decorator', staffCount: 1, monthlySalary: 35000 },
+    { role: 'Production Helper', staffCount: 2, monthlySalary: 18000 }
+  ],
+  workingDays: 26,
+  workingHours: 8,
+  productiveTimePct: 75,
+  dailyEffortPoints: 10
 };
 
 const DEFAULT_OVERHEAD = {
-  fixed: { rent: 15000, elec: 3000, gas: 1500, internet: 500, clean: 1000, days: 25, orders: 3 },
-  toggles: { elec: true, gas: true, water: true, rent: true, clean: true, depr: false, admin: false, gst: false }
+  roles: [
+    { role: 'Cashier & Sales', staffCount: 1, monthlySalary: 18000 },
+    { role: 'Delivery Partner', staffCount: 1, monthlySalary: 15000 }
+  ],
+  occupancy: { rent: 15000, society: 1000, other: 0 },
+  utilities: { electricity: 3000, gas: 1500, water: 500, fuel: 500, other: 0 },
+  admin: { internetPhone: 800, software: 1200, professional: 1000, insurance: 500, other: 0 },
+  marketing: { promo: 1500, commission: 2000, other: 0 },
+  delivery: { fuel: 1000, thirdParty: 1500, other: 0 },
+  maintenance: { repairs: 1000, cleaning: 1000, misc: 500 }
 };
 
 class SheetsClient {
@@ -552,13 +571,19 @@ class SheetsClient {
     if (!modelName) throw new Error(`Model mapping not found for sheet ${sheetName}`);
 
     const { _rowIndex, id, key, ...data } = obj;
-    data.tenantId = this.defaultTenantId;
+    // Never force the default tenantId into update data. Callers pass the row
+    // they loaded (already carrying its own tenantId), and the Prisma tenant
+    // extension scopes the WHERE clause to the caller's tenant. Forcing
+    // 'default-tenant-uuid' here silently moved the record into the default
+    // tenant on every update, so it vanished from its real owner's account.
 
     const formattedData = this._formatForDb(sheetName, data);
 
     if (sheetName === 'Settings') {
+      const store = tenantStorage.getStore();
+      const tid = obj.tenantId || store?.tenantId || this.defaultTenantId;
       await this.prisma.setting.update({
-        where: { key_tenantId: { key: rowIndex, tenantId: this.defaultTenantId } },
+        where: { key_tenantId: { key: rowIndex, tenantId: tid } },
         data: formattedData
       });
     } else {
@@ -574,8 +599,10 @@ class SheetsClient {
     if (!modelName) throw new Error(`Model mapping not found for sheet ${sheetName}`);
 
     if (sheetName === 'Settings') {
+      const store = tenantStorage.getStore();
+      const tid = store?.tenantId || this.defaultTenantId;
       await this.prisma.setting.delete({
-        where: { key_tenantId: { key: rowIndex, tenantId: this.defaultTenantId } }
+        where: { key_tenantId: { key: rowIndex, tenantId: tid } }
       });
     } else {
       await this.prisma[modelName].delete({

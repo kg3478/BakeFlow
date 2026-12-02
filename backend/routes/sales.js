@@ -163,6 +163,11 @@ router.post('/:id/send-whatsapp', enforceQuota, async (req, res) => {
       }
     }
 
+    // Friendly failure when WhatsApp is not configured on this server,
+    // instead of leaking the Twilio SDK's raw "username is required" error.
+    if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_WHATSAPP_FROM) {
+      return res.status(503).json({ success: false, error: 'WhatsApp sending is not configured on this server yet. Please ask your BakeFlow administrator to enable it.' });
+    }
     const twilio = require('twilio');
     const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
     await client.messages.create({

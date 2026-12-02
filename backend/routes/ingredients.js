@@ -138,13 +138,19 @@ router.post('/:id/decrement', async (req, res) => {
     const employeeName = req.headers['x-employee-name'] || 'Unknown';
     const employeeEmail = req.headers['x-employee-email'] || '';
 
+    // Floor at zero: a sale must never drive stock negative. The amount
+    // actually deducted is capped at what is on hand, and reported back
+    // (appliedAmount / clamped) so callers can warn about the shortfall.
+    const current = await db.prisma.ingredient.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ error: 'Not found' });
+    const applied = Math.min(amount, Math.max(0, Number(current.stockQty) || 0));
     const updated = await db.prisma.ingredient.update({
       where: { id: req.params.id },
-      data: { stockQty: { decrement: amount } }
+      data: { stockQty: Math.max(0, (Number(current.stockQty) || 0) - amount) }
     });
 
-    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${amount} (New: ${updated.stockQty})`, employeeName, employeeEmail, 'Ingredient', updated.id);
-    res.json(strip(updated));
+    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${applied} (New: ${updated.stockQty})`, employeeName, employeeEmail, 'Ingredient', updated.id);
+    res.json({ ...strip(updated), appliedAmount: applied, clamped: applied < amount });
   } catch (err) {
     console.error('[ingredients] POST decrement:', err.message);
     res.status(500).json({ error: err.message });
