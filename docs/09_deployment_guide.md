@@ -64,7 +64,8 @@ npm run dev
 | `TWILIO_ACCOUNT_SID` | WhatsApp messaging | Without this, WhatsApp send fails |
 | `TWILIO_AUTH_TOKEN` | WhatsApp messaging | Required with TWILIO_ACCOUNT_SID |
 | `TWILIO_WHATSAPP_FROM` | WhatsApp sender | Format: `whatsapp:+14155238886` |
-| `CORS_ORIGIN` | Restrict API to specific domains | Comma-separated list; leave unset for dev |
+| `CORS_ORIGIN` | Restrict API to specific domains | Comma-separated list; when unset, production defaults to the bakeflow.in allowlist |
+| `DEMO_SCAN_DAILY_CAP` | Daily AI scan cap for the public demo tenant | Default: 100 |
 | `BUSINESS_NAME` | Displayed in WhatsApp messages | Default: "BakeFlow" |
 | `BUSINESS_PHONE` | Shown in WhatsApp footer | Your bakery contact number |
 | `JWT_EXPIRY` | Token lifetime | Default: "7d" |
@@ -110,7 +111,9 @@ After running `npx prisma db push`:
 5. Application type: **Web application**
 6. Add **Authorized JavaScript Origins:**
    - `http://localhost:3000` (development)
-   - `https://your-app.onrender.com` (production)
+   - `https://bakeflow.in` (production)
+   - `https://www.bakeflow.in` (production)
+   - `https://bakeflow-6dpf.onrender.com` (production fallback)
 7. Add **Authorized Redirect URIs:** (same as origins)
 8. Copy the **Client ID** to `GOOGLE_CLIENT_ID` in `.env`
 
@@ -140,8 +143,14 @@ After running `npx prisma db push`:
 7. Deploy
 
 ### Important: Google OAuth for Production
-After deploying, add your Render URL to Google Cloud Console:
-- Authorized JavaScript Origins: `https://your-app.onrender.com`
+After deploying, add your production origins to Google Cloud Console:
+- Authorized JavaScript Origins: `https://bakeflow.in`, `https://www.bakeflow.in`, `https://bakeflow-6dpf.onrender.com`
+
+### Custom Domain (bakeflow.in)
+The production domain is registered at GoDaddy and pointed at the Render service:
+- DNS: root `A` record `@` → `216.24.57.1`; `www` CNAME → `bakeflow-6dpf.onrender.com`
+- Render verifies both domains and issues TLS certificates automatically; `www` 301-redirects to the root and HTTP 301-redirects to HTTPS
+- The Render subdomain stays enabled as a fallback
 
 ---
 
@@ -192,10 +201,10 @@ Returns server status and database connectivity.
 ```
 GET /api/gemini-status
 ```
-Tests available Gemini models and returns compatibility results.
+Tests available Gemini models and returns compatibility results. Requires a `platform_admin` token; returns no key material.
 
 ### Database Maintenance
-- Neon handles automated backups
+- **Backups — read this:** Neon's point-in-time restore window depends on plan: **Free = 6 hours only**, Launch = up to 7 days, Scale = up to 30 days. A deletion noticed after the window closes is unrecoverable from Neon alone. An owner-run export script (`backup.mjs`, kept outside the repo) dumps every table to a timestamped JSON file as an independent safety net.
 - Use `npx prisma studio` to visually inspect data
 - AuditLog grows continuously — consider periodic archival for large deployments
 

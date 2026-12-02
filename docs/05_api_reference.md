@@ -72,6 +72,11 @@ Public self-serve onboarding form submission.
 
 ---
 
+### POST /api/auth/demo
+One-click public demo login. No password, no sign-up. Issues a JWT for the dedicated demo tenant; the demo tenant's sample data is wiped and reseeded on every demo login, so demo activity can never touch a real bakery. Demo logins are not written to the audit log. Demo AI scans are capped (100/day) and demo WhatsApp sends are simulated, never transmitted.
+
+---
+
 ### POST /api/auth/otp-request
 Send 6-digit OTP to owner's WhatsApp for password reset.
 
@@ -198,7 +203,7 @@ Verify OTP and set new password.
 ```json
 {
   "items": [
-    { "name": "All-Purpose Flour", "quantity": 10, "unit": "kg", "unitPrice": 48, "totalPrice": 480 }
+    { "name": "Amul Butter Unsalted", "quantity": 2, "unit": "pack", "unitPrice": 170, "totalPrice": 340, "packSize": 500, "packUnit": "g" }
   ],
   "count": 1
 }
@@ -266,10 +271,17 @@ Verify OTP and set new password.
 **Labour setting value:**
 ```json
 {
-  "rates": { "head": 200, "deco": 180, "pack": 100, "delivery": 150, "min": 100 },
-  "times": { "prep": 30, "bake": 45, "decoSimple": 30, "decoComplex": 120, "pack": 15 }
+  "roles": [
+    { "role": "Baker", "staffCount": 2, "monthlySalary": 30000 },
+    { "role": "Cake Decorator", "staffCount": 1, "monthlySalary": 35000 },
+    { "role": "Production Helper", "staffCount": 2, "monthlySalary": 18000 }
+  ],
+  "workingDays": 26,
+  "workingHours": 8,
+  "productiveTimePct": 75
 }
 ```
+The calculator derives one blended hourly rate from this: total monthly labour cost ÷ (total staff × working days × hours/day × productive %). See Module 14 in the Module Specifications for the full costing model.
 
 ---
 
@@ -307,7 +319,9 @@ Verify OTP and set new password.
 | POST | /tenants | Onboard a new bakery tenant |
 | PUT | /tenants/:id/suspend | Suspend bakery |
 | PUT | /tenants/:id/reactivate | Reactivate bakery |
-| PUT | /tenants/:id/approve | Approve pending onboarding request |
+| PUT | /tenants/:id/approve | Approve pending onboarding request (idempotent) |
+| PUT | /tenants/:id/reset-password | Reset a bakery owner's password (bcrypt-hashed; passwords can never be read back) |
+| DELETE | /tenants/:id | Permanently delete a tenant and all its data (admin UI requires typing the exact bakery name) |
 | GET | /metrics | Platform totals (tenant count, invoice count, etc.) |
 | GET | /stats | Full platform usage stats + per-bakery API cost estimates |
 
@@ -319,7 +333,7 @@ Verify OTP and set new password.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | /products | Product catalog for this bakery |
+| GET | /products | Product catalog for this bakery (cost and margin are deliberately NOT exposed) |
 | GET | /stock | Ingredient + packaging stock levels |
 | POST | /orders | Place an order (creates SalesInvoice + fires webhook) |
 | GET | /orders/:invoiceNumber/status | Check order status |
@@ -330,7 +344,7 @@ Verify OTP and set new password.
   "customerName": "Priya Sharma",
   "customerPhone": "9876543210",
   "customerCity": "Mumbai",
-  "items": [{ "name": "Rasmalai Cake", "price": 950, "qty": 1 }],
+  "items": [{ "name": "Rasmalai Cake", "unitPrice": 950, "qty": 1 }],
   "notes": "Birthday order"
 }
 ```
@@ -342,7 +356,7 @@ Verify OTP and set new password.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | /api/health | Server + DB status check |
-| GET | /api/gemini-status | Gemini API key diagnostic with model testing |
+| GET | /api/gemini-status | Gemini diagnostic — **platform_admin only**; returns model test results and never any key material |
 
 ---
 

@@ -42,6 +42,8 @@ Use this checklist every time you deploy or re-deploy BakeFlow to Render.
 | `TWILIO_WHATSAPP_FROM` | `whatsapp:+14155238886` | Twilio sandbox or approved number |
 | `BUSINESS_NAME` | `My Awesome Bakery` | Shown in invoices and WhatsApp messages |
 | `BUSINESS_PHONE` | `+91 98765 43210` | Shown in WhatsApp messages |
+| `CORS_ORIGIN` | *(optional)* | When unset, production defaults to the bakeflow.in allowlist |
+| `DEMO_SCAN_DAILY_CAP` | *(optional, default 100)* | Daily AI scan cap for the public demo tenant |
 
 ---
 
@@ -51,12 +53,11 @@ In [Google Cloud Console](https://console.cloud.google.com) → **APIs & Service
 
 - **Authorized JavaScript Origins**:
   ```
-  https://your-app-name.onrender.com
+  https://bakeflow.in
+  https://www.bakeflow.in
+  https://bakeflow-6dpf.onrender.com
   ```
-- **Authorized Redirect URIs**:
-  ```
-  https://your-app-name.onrender.com
-  ```
+- **Authorized Redirect URIs**: (same three origins)
 
 > ⚠️ Without this step, Google Sign-In will fail with `redirect_uri_mismatch`.
 
@@ -67,7 +68,8 @@ In [Google Cloud Console](https://console.cloud.google.com) → **APIs & Service
 After first deploy, open your Render URL and verify:
 
 - [ ] `/api/health` returns `{ "status": "ok", "db": "connected" }`
-- [ ] `/` loads the BakeFlow login screen
+- [ ] `/` loads the BakeFlow login screen (logo on the card, favicon in the tab, "Request access" link under the sign-in)
+- [ ] **Try Demo** enters the sample bakery in one click — no password — with seeded data visible
 - [ ] Google Sign-In button appears (requires `GOOGLE_CLIENT_ID` to be correct)
 - [ ] Login with your Google account + `ADMIN_PASSWORD` works
 - [ ] `/admin` loads the Platform Admin console

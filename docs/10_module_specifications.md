@@ -59,7 +59,7 @@ Track all packaging materials (boxes, boards, bags, stickers, cards) with the sa
 ## Module 3: Product Catalog
 
 ### Purpose
-Maintain a catalog of all bakery products with auto-calculated cost and profit margin for pricing decisions.
+Maintain a catalog of all bakery products with auto-calculated cost and profit markup for pricing decisions.
 
 ### Data Fields
 | Field | Type | Description |
@@ -69,16 +69,16 @@ Maintain a catalog of all bakery products with auto-calculated cost and profit m
 | emoji | String | Visual identifier |
 | cost | Float | Cost price (calculated from ingredients + packaging + labour + overhead) |
 | sell | Float | Selling price |
-| margin | Float | Auto-calculated: ((sell - cost) / cost) * 100 |
+| margin | Float | Markup on cost, auto-calculated: ((sell - cost) / cost) * 100 (stored in the `margin` field; labelled **Markup** in the UI — the Cost Calculator additionally shows the true margin on price) |
 
 ### Pre-seeded Products (12)
 Rasmalai Cake, Gulab Jamun Cake, Fruit Cake, Classic Chocolate Cake, Fudgy Brownie Box, Walnut Brownie Box, Oreo Cheesecake, Mango Cake, Kesar Pista Cake, Artisan Bread Loaf, Cookie Box, Chocolate Box
 
-### Margin Calculation
+### Markup Calculation
 ```
-margin = ((sellPrice - costPrice) / costPrice) × 100
+markup = ((sellPrice - costPrice) / costPrice) × 100
 ```
-Automatically calculated on create. Displayed as percentage.
+Automatically calculated on create. Displayed as a percentage and labelled Markup.
 
 ---
 
@@ -106,7 +106,7 @@ Create professional GST-compliant invoices, track payment methods, and deliver t
 ### Invoice Structure
 | Field | Type | Description |
 |-------|------|-------------|
-| invoiceNumber | String | Sequential: INV-0001, INV-0002, ... (unique per tenant) |
+| invoiceNumber | String | Sequential per platform sequence: INV-YYYY-NNNN (e.g. INV-2026-1013) |
 | customerName | String | Customer name |
 | customerPhone | String | Customer phone (used for WhatsApp) |
 | customerCity | String | Customer city |
@@ -158,8 +158,11 @@ Eliminate manual data entry when receiving supplier invoices by using Google Gem
 ]
 ```
 
-### Model Discovery
-The system dynamically discovers available Gemini models authorized for the API key and tries them in order, skipping deprecated or modality-incompatible models.
+### Model Fallback
+The scanner tries models in a fixed fallback chain — Gemini 1.5 Flash → 1.5 Flash 8B → 2.0 Flash — skipping any that error, so a single model's outage does not break scanning.
+
+### Pack-Size Aware Import
+Each extracted item may carry `packSize`/`packUnit` (e.g. a 500 g pack). On import, an item is matched to an existing ingredient by exact name, or by a unique token-subset name variant (ingredients only — packaging sizes must never merge). Stock is added as packs × pack size converted into the master item's unit, and the rate is blended as a weighted average of old and new stock, so inventory value always equals cash actually spent.
 
 ---
 
@@ -233,7 +236,9 @@ Maintain an immutable record of every action taken by every employee for account
 | DEDUCT_INVENTORY | Inventory marked as deducted |
 | SCAN_INVOICE | AI invoice scan performed |
 
-Each entry includes: timestamp, date, time, employeeName, employeeEmail, action, details, entityType, entityId.
+Each entry includes: timestamp, date, time, employeeName, employeeEmail, action, details, entityType, entityId. The actor is recorded as **"Name (Role)"** (e.g. "Demo User (Admin)"), composed server-side from the verified JWT — never from client-supplied headers.
+
+Additional logged events beyond the table above: `CREATE_EMPLOYEE`, `UPDATE_EMPLOYEE`, `DELETE_EMPLOYEE`, `LOGIN`, `LOGOUT`, `CHANGE_PASSWORD`, `API_KEY_CREATED`, `API_KEY_REVOKED`, `EXPORT_DATA`, `Updated Settings`, and platform-admin actions (`ADMIN_ONBOARD`, `ADMIN_APPROVE`, `ADMIN_SUSPEND`, `ADMIN_REACTIVATE`, `ADMIN_RESET_PASSWORD`) written into the target tenant's log as "Platform Admin". Demo logins are deliberately not logged.
 
 ---
 
@@ -263,7 +268,9 @@ BakeFlow's own admin interface for managing all bakery tenants on the platform.
 - Suspend/reactivate tenants
 - Change subscription plans
 - View platform-wide metrics
-- View per-bakery API usage and estimated costs (Gemini + Twilio)
+- View per-bakery API usage and estimated costs (Gemini + Twilio), including a **Last Active** date per bakery and ₹ approximations at a labelled ~₹84/$ (USD remains the source of truth)
+- Reset a bakery owner's password (hashed immediately; never readable back)
+- Permanently delete a tenant and all its data (UI requires typing the exact bakery name to confirm)
 
 ### Cost Estimation
 | API | Rate per call |
@@ -307,3 +314,57 @@ Allow owners and admins to export business data as CSV for spreadsheet analysis,
 | Products | products_export.csv | id, name, cat, emoji, cost, sell, margin |
 | Sales | sales_export.csv | invoiceNumber, customerName, phone, subtotal, gstAmt, totalAmount, paymentMethod, date |
 | Customers | customers_export.csv | name, phone, email, city, totalOrders, totalValue, lastOrderDate |
+
+---
+
+## Module 14: Cost Calculator & Labour / Overhead Settings
+
+### Purpose
+Work out what one batch of a product truly costs — ingredients, packaging, labour and a fair share of monthly overheads — and what to charge for it. This is the module bakers use to stop under-pricing.
+
+### The One Rate Both Labour Methods Share — the Blended Hourly Rate
+Labour Settings holds the team as roles (`role`, `staffCount`, `monthlySalary`) plus `workingDays` (default 26), `workingHours` (default 8) and `productiveTimePct` (default 75). One rate is derived:
+
+```
+Effective hours  = total staff × working days × hours/day × (productive % ÷ 100)
+Blended rate     = total monthly labour cost ÷ effective hours
+```
+
+The productive-time adjustment is the point: staff are paid for every scheduled hour, but only part of the day is hands-on production (the rest is cleaning, admin, breaks, waiting on ovens). Each productive hour must therefore carry more than the naive salary-per-hour, or product prices quietly under-recover the payroll.
+
+**Worked example (the demo bakery):** Baker ×2 @ ₹30,000 + Cake Decorator ×1 @ ₹35,000 + Production Helper ×2 @ ₹18,000 = ₹1,31,000/month, 5 staff. Scheduled hours = 5 × 26 × 8 = 1,040; effective hours = 1,040 × 75% = 780. **Blended rate = ₹1,31,000 ÷ 780 = ₹167.95/hour** (shown as ₹168/hr on the Labour Settings page).
+
+### Simple Method — Hands-on Time
+For a quick, explainable estimate:
+- Input: **hands-on minutes per batch** (preset chips: Cookies 20 · Basic Cake 40 · Decorated Cake 80 · Theme Cake 160 · Wedding Cake 320) and **people working**
+- `Active minutes = minutes × people`
+- `Labour cost = (active minutes ÷ 60) × blended rate`
+
+Example: a basic cake at 40 minutes with 1 person → 0.67 hr × ₹167.95 = **₹111.97**.
+
+### Advanced Method — Active Time (Batch + Per-Unit)
+For batch production, where some work is fixed per batch and some repeats per piece:
+- Inputs: **batch active minutes** (fixed hands-on time per batch, e.g. mixing and oven loading) × **batch staff**, plus **per-unit active minutes** (hands-on time per piece, e.g. decorating) × **unit staff** × **batch size**
+- `Active minutes = (batch minutes × batch staff) + (per-unit minutes × unit staff × batch size)`
+- `Labour cost = (active minutes ÷ 60) × blended rate` — the same derived rate as Simple
+
+Example: 12 cupcakes — 30 batch minutes × 1 staff + 5 per-unit minutes × 1 staff × 12 pieces = 90 active minutes → 1.5 hr × ₹167.95 = **₹251.92**. Doubling the batch to 24 gives 150 minutes (₹419.87), not double the labour — the fixed batch time is counted once, which is exactly why Advanced is more accurate for batches.
+
+### Overheads
+The same active minutes drive overhead allocation. Overhead Settings holds the monthly operating-cost pool (rent, utilities, and overhead roles); the derived overhead hourly rate is the pool spread over the month's effective production hours. When the calculator's overhead toggle is on:
+
+`Overhead in cost = (active minutes ÷ 60) × overhead hourly rate` (demo pool: ₹319.71/hr, so an 80-minute cake carries ₹426.28 of overheads)
+
+### From Cost to Price
+```
+Raw materials (each line grossed up by its own wastage %)
++ Decorations + Packaging + Labour            = COGS
++ Overheads (if toggled) + Misc               = Subtotal
++ Wastage % + Buffer % on the subtotal        = Total batch cost
+Per-piece cost = batch cost ÷ batch size
+Selling price  = batch cost × (1 + target markup %)   → then the price-rounding rule
+```
+Alongside the markup, the calculator shows the **True Margin** (profit ÷ selling price) and **Food Cost %** (ingredients ÷ selling price) — the two numbers bakers are benchmarked against (bakery labour typically runs 25–35% of sales; food cost around 20–25% of price).
+
+### Saved Calculations
+Saving a calculation snapshots the ingredient rates at that moment, so later rate changes never rewrite history. Simple-method saves store `labour.minutes`/`labour.people`; calculations saved under the retired effort-points system convert automatically on load (0.5→20, 1→40, 2→80, 4→160, 8→320 minutes).

@@ -9,7 +9,7 @@
 | Database | PostgreSQL (Neon serverless) | Persistent relational data storage |
 | ORM | Prisma 7 | Type-safe database access with query extensions |
 | Authentication | Google OAuth 2.0 + JWT + bcrypt (cost 12) | Dual-path auth: Google SSO for owners, username/password for employees |
-| AI | Google Gemini 1.5 Flash Vision API | Supplier invoice image scanning |
+| AI | Google Gemini Vision API (fallback chain: 1.5 Flash → 1.5 Flash 8B → 2.0 Flash) | Supplier invoice image scanning |
 | Messaging | Twilio WhatsApp API | Invoice delivery + OTP password reset |
 | Frontend | Vanilla JS + HTML/CSS | Zero-build, zero-framework SPA |
 | Deployment | Render (single service) | Backend serves frontend statically |
@@ -34,8 +34,8 @@
 │             EXPRESS SERVER (backend/server.js)                 │
 │                                                                │
 │  Security Layer:                                               │
-│  ├── CORS (configurable via CORS_ORIGIN env)                  │
-│  ├── Security Headers (XSS, clickjacking, MIME sniffing)      │
+│  ├── CORS (bakeflow.in allowlist default; CORS_ORIGIN env)    │
+│  ├── Security Headers (HSTS, XSS, clickjacking, MIME sniffing)│
 │  └── Rate Limiting (20 req/15 min per IP on auth endpoints)   │
 │                                                                │
 │  Route Layer:                                                  │
@@ -148,7 +148,9 @@ POST /api/auth/otp-verify (email + otp + newPassword)
 | Free-tier abuse | 2-month trial auto-lock in auth middleware |
 | API key leakage | API keys stored as SHA-256 hashes only; raw key shown once |
 | Webhook forgery | HMAC-SHA256 signature in X-BakeFlow-Signature header |
-| XSS | X-XSS-Protection + X-Content-Type-Options headers |
+| XSS | X-XSS-Protection + X-Content-Type-Options headers, plus output escaping (`esc()`) on every user-content render in the app and admin console (stored-XSS safe) |
+| Scan upload abuse | MIME allowlist (jpeg/png/webp/heic/heif) + ~10 MB cap on invoice scans |
+| Demo abuse | Public demo tenant: 100 AI scans/day cap; WhatsApp sends simulated, never transmitted |
 | Clickjacking | X-Frame-Options: SAMEORIGIN |
 | MIME sniffing | X-Content-Type-Options: nosniff |
 
@@ -173,11 +175,14 @@ The frontend is a single-page application with **zero build step and zero framew
 ```
 frontend/
 ├── index.html          Main ERP SPA (all modules in one HTML)
+├── assets/logo.png     BakeFlow logo (gold cupcake on chocolate)
+├── favicon.ico         Browser tab icon (16/32/48 px)
+├── apple-touch-icon.png  Home-screen icon (180 px)
 ├── admin/index.html    Platform Admin Console
 ├── team.html           Employee Session Monitor
 ├── signup.html         Public Onboarding Form
 ├── js/
-│   ├── app.js          All ERP module logic (~4,000 lines of vanilla JS)
+│   ├── app.js          All ERP module logic (~4,500 lines of vanilla JS)
 │   ├── api.js          API client helpers (fetch wrappers with auth headers)
 │   └── widget.js       Embeddable product catalog widget
 └── css/

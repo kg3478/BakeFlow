@@ -18,7 +18,7 @@
 | 07 | [Data Flow Diagrams](./07_data_flow_diagrams.md) | DFD Level 0/1/2 — context, processes, detailed flows |
 | 08 | [Roles and Permissions](./08_roles_and_permissions.md) | Full permissions matrix for all 4 user types |
 | 09 | [Deployment Guide](./09_deployment_guide.md) | Local setup, Render deployment, Google OAuth, Twilio, Gemini |
-| 10 | [Module Specifications](./10_module_specifications.md) | Detailed specs for all 13 business modules |
+| 10 | [Module Specifications](./10_module_specifications.md) | Detailed specs for all 14 business modules |
 | 11 | [File Structure](./11_file_structure.md) | Complete project directory tree with file descriptions |
 | 12 | [Testing and Quality](./12_testing_and_quality.md) | Test scripts, manual checklist, known issues, future improvements |
 | 13 | [User Journey Maps](./13_user_journey.md) | Persona-driven step-by-step user journeys for Owner, Employee, and Customer |
@@ -78,5 +78,5 @@ Tenant C ──┘   Cross-tenant access: architecturally impossible
 
 ---
 
-*Generated: September 2026*
-*BakeFlow ERP v2.0.0*
+*Last updated: December 2026*
+*BakeFlow ERP v2.0.0 — live at [bakeflow.in](https://bakeflow.in)*

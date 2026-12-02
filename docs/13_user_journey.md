@@ -31,7 +31,7 @@ Skeptical      Impressed       Optimistic        Anxious
 ```
 
 **Actions:**
-1. Navigates to `https://bakeflow.app/signup`
+1. Navigates to `https://bakeflow.in/signup`
 2. Signs in with Google account
 3. Enters bakery name, phone number, and sets a password
 4. Submits the onboarding form (`POST /api/auth/request-access`)
@@ -110,7 +110,7 @@ set up          her menu         margins
 2. Deletes products she doesn't make
 3. Adds her signature products (e.g., "Biscoff Lava Cake")
 4. Sets selling prices to match her existing price list
-5. Reviews auto-calculated margins — adjusts pricing for profitability
+5. Reviews auto-calculated markups — adjusts pricing for profitability
 
 ---
 
@@ -132,7 +132,7 @@ taking still                    complete          receives it
 2. Adds items from product catalog (auto-fills price)
 3. Applies 5% GST + adjusts discount if needed
 4. Selects payment method (UPI)
-5. Creates invoice → auto-generates INV-0001
+5. Creates invoice → auto-generates INV-2026-0001
 6. Clicks "Send WhatsApp" → invoice delivered in seconds
 7. Customer replies "Thank you 🙏"
 
@@ -332,9 +332,36 @@ order           processes        delivered!
 confirmation    order in         on schedule
 number          BakeFlow ERP
    ✅               🎂               😍
-INV-0042        Rohan sees       Happy
+INV-2026-0042   Rohan sees       Happy
 received        it in Billing    customer
 ```
+
+---
+
+## User Type 5: Prospect — the Demo Journey
+
+### Persona
+**A home baker evaluating BakeFlow** — the journey Kartik (the owner) actually demos to potential customers.
+
+### The Journey
+
+```
+STEP 1          STEP 2           STEP 3            STEP 4
+─────────       ────────         ─────────         ─────────
+Opens           Clicks           Lands in a        Explores
+bakeflow.in     "Try Demo"       fully stocked     freely — data
+                (one click,      sample bakery     resets on the
+                no password)                       next login
+   🌐               ✅               🤩                😊
+Curious         Zero friction    Sees real data,   No risk of
+                                 not empty screens breaking anything
+```
+
+**Actions:**
+1. Opens `https://bakeflow.in` and clicks **Try Demo — Full Access** (no password, no sign-up)
+2. The demo tenant wipes and reseeds itself: 26 ingredients, 12 products, 3 customers, sample invoices and saved calculations — with realistic stock levels and exactly two low-stock alerts to show the alerting
+3. Tries the full product: scans a supplier invoice photo (AI restocks the matching ingredient at a blended rate), costs a cake in the calculator (Simple hands-on minutes or Advanced), creates an invoice, checks the Audit Log and sees every action attributed by name and role
+4. WhatsApp sends in the demo are simulated and AI scans are capped daily, so the public demo cannot run up costs; everything resets on the next demo login
 
 ---
 
@@ -359,6 +386,10 @@ received        it in Billing    customer
 ║                                                                          ║
 ║  EXTERNAL CUSTOMER                                                       ║
 ║  Browse Widget → Select Products → Place Order → Receive Confirmation   ║
+║                                                                          ║
+║  PROSPECT (DEMO)                                                         ║
+║  Open bakeflow.in → Try Demo (one click) → Explore seeded bakery →      ║
+║  Data resets on next login                                               ║
 ║                                                                          ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 ```
@@ -387,7 +418,7 @@ received        it in Billing    customer
 | 3 | Pre-seeded 26 ingredients | No blank-slate anxiety; ready to use on day 1 |
 | 4 | Auto-calculated profit margins | Owner sees true profitability for first time |
 | 5 | Self-healing customer stats | Always accurate order history without manual work |
-| 6 | Sequential invoice numbers | INV-0001, INV-0002... gives professional credibility |
+| 6 | Sequential invoice numbers | INV-2026-0001, INV-2026-0002... gives professional credibility |
 | 7 | Audit log | Owner can see exactly what each employee did |
 
 ---
@@ -398,7 +429,7 @@ received        it in Billing    customer
 |-----------------|---------------|
 | WhatsApp messages for orders → easy to miss | Structured invoice system with history |
 | Excel sheets for inventory → manual errors | Real-time stock tracking with alerts |
-| Unknown profit margins | Auto-calculated margin on every product |
+| Unknown profit margins | Auto-calculated markup on every product |
 | Paper bills → no GST compliance | GST-ready professional invoices |
 | No customer database | Full CRM with lifetime value tracking |
 | Can't track employee activity | Audit log + session monitoring |

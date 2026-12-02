@@ -1,44 +1,21 @@
 # BakeFlow ERP — Testing and Quality Notes
 
-## 1. Test Scripts
+## 1. Automated Verification
 
-The backend includes three test scripts for manual testing:
+The legacy in-repo test scripts (`test-admin.js`, `test-integration.js`, `test-isolation.js`) were retired in the December 2026 repository cleanup. Verification is now done with external end-to-end suites run against a local instance and against the live production deployment:
 
-### test-admin.js
-Tests platform admin operations including:
-- Listing tenants
-- Approving/suspending tenants
-- Viewing platform metrics
+| Suite | Scope | Latest result (Dec 2026) |
+|-------|-------|--------------------------|
+| Demo journey simulation | Demo login, seed integrity, CRUD across all modules, WhatsApp simulation | 31/31 |
+| Onboarding simulation | Admin onboard/approve, settings seeds, tenant lifecycle | 29/29 |
+| Edge-case simulation | Quotas, trial expiry, suspension, validation errors | 22/22 |
+| Audit suite | Actor attribution ("Name (Role)"), coverage across routes, audit page rendering | 30/30 |
+| Logic + DOM suites | Calculator maths (both labour methods, overheads, conversions), UI rendering incl. XSS payloads | 46/46 |
+| Security suite (local) | Legacy-login backdoor closed, token forgery, per-IP rate limiting | 8/8 |
+| Live functional suite | Full API journey against bakeflow.in (demo tenant, self-cleaning) | 57/57 |
+| Live attack battery | Default-password attempts, forged/expired/alg-none tokens, CORS reflection, admin access with a demo token, scan upload abuse | 24/24 blocked |
 
-**Run:**
-```bash
-cd backend
-node test-admin.js
-```
-
-### test-integration.js
-End-to-end integration tests for:
-- Authentication flows (Google + employee login)
-- CRUD operations across modules
-- Sales invoice creation and WhatsApp dispatch
-
-**Run:**
-```bash
-cd backend
-node test-integration.js
-```
-
-### test-isolation.js
-Tenant isolation verification tests:
-- Confirms Bakery A cannot see Bakery B's data
-- Tests that the Prisma query extension correctly scopes all queries
-- Validates that no route bypass is possible
-
-**Run:**
-```bash
-cd backend
-node test-isolation.js
-```
+Local total: **166 automated checks, 0 failures**, plus a full 16-page browser sweep of the live demo.
 
 ---
 
@@ -55,14 +32,13 @@ Returns server and database connectivity status:
 ```
 
 ### GET /api/gemini-status
-Diagnostic endpoint for Gemini API key and model availability:
+Diagnostic endpoint for Gemini model availability. **Platform-admin only** — anonymous callers get 401 and other roles 403, and the response never contains key material:
 ```json
 {
   "configured": true,
-  "maskedKey": "AIzaS...xYZ",
   "testResults": {
-    "gemini-flash-latest": { "status": 200, "success": true, "text": "pixel" },
-    "gemini-2.5-flash": { "status": 404, "success": false, "error": "..." }
+    "gemini-1.5-flash": { "status": 200, "success": true, "text": "pixel" },
+    "gemini-2.0-flash": { "status": 404, "success": false, "error": "..." }
   }
 }
 ```
@@ -138,7 +114,7 @@ Diagnostic endpoint for Gemini API key and model availability:
 - **Soft deletes** — Consistent pattern across all entities; no data is permanently lost by default.
 
 ### Frontend
-- **~4,000 lines** in app.js — Monolithic by design (zero build step goal)
+- **~4,500 lines** in app.js — Monolithic by design (zero build step goal)
 - **No framework** — Vanilla DOM manipulation
 - **LocalStorage** for JWT + user state
 - **Hash routing** — URL-based navigation within the SPA
@@ -150,7 +126,7 @@ Diagnostic endpoint for Gemini API key and model availability:
 | Area | Current Approach | Consideration |
 |------|-----------------|---------------|
 | Database | Neon serverless PostgreSQL | Cold starts may add ~500ms on first request |
-| Images | Base64 in request body (20MB limit) | Large invoice images may slow scanning |
+| Images | Base64 in request body (~10 MB cap, MIME allowlist) | Large invoice images may slow scanning |
 | Customer stats | Recalculated on every GET | Acceptable for small datasets; may slow with 1000+ invoices per customer |
 | Rate limiter | In-memory Map | Does not scale horizontally |
 | Prisma | Query extension on every query | Negligible overhead for tenant ID injection |

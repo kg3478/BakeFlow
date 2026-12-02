@@ -22,7 +22,10 @@ BakeFlow/
 │   ├── 09_deployment_guide.md         # Setup and deployment instructions
 │   ├── 10_module_specifications.md    # Detailed module specs
 │   ├── 11_file_structure.md           # This file — project structure
-│   └── 12_testing_and_quality.md      # Test scripts and quality notes
+│   ├── 12_testing_and_quality.md      # Testing approach and quality notes
+│   ├── 13_user_journey.md             # Persona user journeys (owner, employee, admin, customer, demo)
+│   ├── images/                        # Architecture and flow diagram graphics
+│   └── README.md                      # Documentation index
 │
 ├── backend/                           # 📁 Node.js + Express Backend
 │   │
@@ -59,17 +62,17 @@ BakeFlow/
 │   │   ├── admin.js                   # 🏢 Platform admin console
 │   │   └── publicApi.js               # 🌐 Public REST API + webhooks
 │   │
-│   ├── sheets/
-│   │   └── sheetsClient.js            # 🔌 Prisma wrapper with tenant-scoped extension
-│   │                                     (also contains default seed data)
-│   │
-│   ├── test-admin.js                  # Test script: admin operations
-│   ├── test-integration.js            # Test script: integration tests
-│   └── test-isolation.js             # Test script: tenant isolation tests
+│   └── sheets/
+│       └── sheetsClient.js            # 🔌 Prisma wrapper with tenant-scoped extension
+│                                         (also contains default seed data)
 │
 └── frontend/                          # 📁 Vanilla JS + HTML Frontend
     │
-    ├── index.html                     # 🏠 Main ERP SPA (~100KB, all modules in one file)
+    ├── index.html                     # 🏠 Main ERP SPA (~105KB, all modules in one file)
+    ├── assets/logo.png                # 🎂 BakeFlow logo (gold cupcake on chocolate)
+    ├── favicon.ico                    # Browser tab icon (16/32/48 px)
+    ├── favicon-32.png                 # Favicon (32 px PNG)
+    ├── apple-touch-icon.png           # Home-screen icon (180 px)
     ├── signup.html                    # 📝 Public bakery onboarding form
     ├── team.html                      # 👥 Employee session monitor page
     ├── vercel.json                    # Vercel deployment config (alternative to Render)
@@ -78,7 +81,7 @@ BakeFlow/
     │   └── index.html                 # 🛡️ Platform admin console SPA
     │
     ├── js/
-    │   ├── app.js                     # 📱 All ERP module logic (~4,000 lines)
+    │   ├── app.js                     # 📱 All ERP module logic (~4,500 lines)
     │   │                                 (inventory, billing, CRM, team, reports, etc.)
     │   ├── api.js                     # 🔌 API client helpers (fetch wrappers)
     │   └── widget.js                  # 🌐 Embeddable product catalog widget
@@ -125,6 +128,7 @@ Sets up `AsyncLocalStorage` with the current `tenantId` and `role` extracted fro
 
 ### backend/middleware/quotaEnforcer.js
 Pre-route middleware for quota-limited features:
+- Applies the demo tenant's daily AI scan cap (100/day, `DEMO_SCAN_DAILY_CAP`)
 - Counts monthly `AuditLog` entries for `SCAN_INVOICE` and `SEND_WHATSAPP` actions
 - Compares against plan limits from `PLAN_LIMITS` object
 - Returns HTTP 402 if quota exceeded
@@ -137,7 +141,7 @@ The public-facing REST API:
 - Endpoint for external website order placement
 
 ### frontend/js/app.js
-The core of the frontend SPA (~4,000 lines of vanilla JavaScript). Contains:
+The core of the frontend SPA (~4,500 lines of vanilla JavaScript). Contains:
 - Client-side hash router
 - All module UIs (inventory, billing, CRM, team, reports, etc.)
 - Google Sign-In integration
@@ -147,8 +151,9 @@ The core of the frontend SPA (~4,000 lines of vanilla JavaScript). Contains:
 ### frontend/js/api.js
 Fetch wrapper utilities that automatically:
 - Attach `Authorization: Bearer <JWT>` header
-- Attach `X-Employee-Name` and `X-Employee-Email` headers
 - Handle common error responses
+
+(Audit actor identity is taken from the verified JWT on the server — the client never supplies it.)
 
 ### frontend/js/widget.js
 Self-contained embeddable script. When loaded on an external site with a bakery's API key, it fetches the product catalog and renders a styled product grid.

@@ -39,7 +39,7 @@ Live at **[bakeflow.in](https://bakeflow.in)** — Render · PostgreSQL on Neon 
 | **Database** | PostgreSQL (Neon — serverless) |
 | **ORM** | Prisma 7 |
 | **Auth** | Google OAuth 2.0 + JWT + bcrypt (cost 12) |
-| **AI** | Google Gemini Vision (1.5 Flash → 2.0 Flash fallback chain) |
+| **AI** | Google Gemini Vision (1.5 Flash → 1.5 Flash 8B → 2.0 Flash fallback chain) |
 | **Messaging** | Twilio WhatsApp API |
 | **Frontend** | Vanilla JS + HTML/CSS — no framework, no build step |
 | **Deployment** | Render (single service — backend serves frontend statically) |
@@ -58,7 +58,7 @@ Browser
 Express Server (backend/server.js)
   ├── Rate limiting on auth routes    (20 req / 15 min per IP)
   ├── Security headers                (XSS, clickjacking, MIME sniffing)
-  ├── Configurable CORS               (via CORS_ORIGIN env var)
+  ├── Configurable CORS               (safe bakeflow.in defaults; CORS_ORIGIN overrides)
   ├── /api/auth      → Google OAuth + employee login + WhatsApp OTP password reset
   ├── /api/team      → Employee CRUD + session log
   ├── /api/sales     → GST invoices + Twilio WhatsApp
@@ -143,7 +143,7 @@ Add all environment variables in the Render dashboard. See [`DEPLOYMENT_CHECKLIS
 
 | Plan | AI Scans / month | WhatsApp / month | Max Bakeries |
 |---|---|---|---|
-| Free Beta | 30 | 50 | 5 concurrent |
+| Free Beta | 30 | 50 | 5 active free bakeries (platform-wide) |
 | Starter | 200 | 500 | Unlimited |
 | Pro | 1,000 | 2,000 | Unlimited |
 
@@ -173,7 +173,7 @@ BakeFlow/
 │   ├── team.html              # Employee management
 │   ├── signup.html            # Public onboarding form
 │   └── js/
-│       ├── app.js             # All ERP module logic (~4,000 lines)
+│       ├── app.js             # All ERP module logic (~4,500 lines)
 │       ├── api.js             # API client helpers
 │       └── widget.js          # Embeddable product catalog widget
 ├── docs/                      # Comprehensive technical documentation & system diagrams
@@ -214,7 +214,7 @@ Full technical specifications, diagrams, and operational guides are documented i
 | [**07. Data Flow Diagrams**](./docs/07_data_flow_diagrams.md) | Data Flows | DFD Level 0, Level 1, Level 2 for AI scan & POS billing |
 | [**08. Roles & Permissions**](./docs/08_roles_and_permissions.md) | Authorization | Complete 4-role permission grid |
 | [**09. Deployment Guide**](./docs/09_deployment_guide.md) | DevOps & Hosting | Render setup, Neon PostgreSQL, environment variables |
-| [**10. Module Specifications**](./docs/10_module_specifications.md) | Business Modules | Detailed specifications for all 13 ERP modules |
+| [**10. Module Specifications**](./docs/10_module_specifications.md) | Business Modules | Detailed specifications for all 14 ERP modules |
 | [**11. File Structure**](./docs/11_file_structure.md) | Codebase Tree | Exhaustive file-by-file directory reference |
 | [**12. Testing & Quality**](./docs/12_testing_and_quality.md) | Testing & Reliability | Manual checklists, self-healing audits, test scripts |
 | [**13. User Journey**](./docs/13_user_journey.md) | User Journeys | Step-by-step persona workflows for Owner, Baker, & Customer |

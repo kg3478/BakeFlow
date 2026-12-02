@@ -35,6 +35,9 @@ BakeFlow implements a defense-in-depth approach with multiple independent securi
 - Production environment validates JWT_SECRET is 32+ characters
 - Production environment blocks default/insecure ADMIN_PASSWORD values
 - OTP for password reset: 6-digit numeric, 10-minute expiry, stored hashed? (plain in DB for comparison — note: improvement opportunity)
+- Legacy employee login fallback (default passwords derived from an employee index) was **removed** in December 2026 — employee login now succeeds only against a real database account, and fails closed otherwise
+- `/api/gemini-status` requires a `platform_admin` token and returns no key material (previously public with a masked key fragment)
+- Stored-XSS: every user-content render in the app and the admin console passes through an `esc()` escaping helper
 
 ---
 
@@ -47,6 +50,8 @@ Auth endpoints: 20 requests per 15 minutes per IP address
 ```
 
 Implementation: `Map<IP, timestamp[]>` cleaned every 5 minutes. Prevents brute-force login attacks without requiring Redis.
+
+> **Proxy note:** the server sets `app.set('trust proxy', 1)` so `req.ip` is the real visitor IP behind Render's proxy. Without it, every visitor shared the proxy's single bucket and 20 failed logins anywhere locked out everyone (fixed December 2026).
 
 ---
 
@@ -66,7 +71,7 @@ A Prisma **query extension** in `sheetsClient.js` reads `tenantId` from `AsyncLo
 ### Why This Is Architecturally Secure
 - **No route-level bypass**: No route manually passes tenantId — it's always injected automatically
 - **Extension-level enforcement**: Cannot be accidentally skipped in a new route
-- **Even admin routes are scoped**: Platform Admin routes bypass JWT auth but NOT tenant scoping (they use direct `db.prisma.*` calls with explicit tenant filters)
+- **Admin routes**: Platform admin endpoints require a `platform_admin` JWT; their cross-tenant operations use direct `db.prisma.*` calls with explicit tenant filters
 
 ---
 
@@ -133,14 +138,15 @@ Applied globally to every response:
 | X-XSS-Protection | 1; mode=block | XSS (legacy browsers) |
 | Referrer-Policy | strict-origin-when-cross-origin | Referrer information leakage |
 | Permissions-Policy | geolocation=(), camera=(self), microphone=() | Unnecessary capability access |
+| Strict-Transport-Security | max-age=15552000; includeSubDomains | Forces HTTPS (HSTS) |
 
 ---
 
 ## 10. CORS Configuration
 
 Configurable via `CORS_ORIGIN` environment variable:
-- **Production**: Restricted to specified domains (comma-separated list)
-- **Development**: All origins allowed (when env var not set)
+- **When set**: exactly those domains (comma-separated list)
+- **When unset (production)**: safe defaults — `https://bakeflow.in`, `https://www.bakeflow.in`, `https://bakeflow-6dpf.onrender.com` (localhost is added only outside production). Arbitrary origins are never reflected with credentials.
 
 Allowed HTTP methods: `GET, POST, PUT, DELETE, OPTIONS`
 
@@ -160,6 +166,8 @@ Plan-based monthly limits enforced server-side for API-cost features:
 Quota is calculated by counting `AuditLog` records with specific action types (`SCAN_INVOICE`, `SEND_WHATSAPP`) within the current calendar month. No separate counter — self-auditing by design.
 
 Exceeded quota returns `HTTP 402 Payment Required` with a clear error message.
+
+**Demo tenant protections:** the public demo is exempt from monthly plan quotas but is separately capped at 100 AI scans per day (in-memory counter), and WhatsApp sends from the demo are simulated — the invoice is marked sent and the action logged, but no message is ever transmitted.
 
 ---
 
@@ -184,4 +192,4 @@ Exceeded quota returns `HTTP 402 Payment Required` with a clear error message.
 | Rate limiting | In-memory (lost on restart) | Use Redis for distributed rate limiting |
 | JWT revocation | Not implemented (no blocklist) | Add Redis-backed JWT blocklist for instant revocation |
 | Audit log mutability | No delete endpoint (relies on trust) | Add database-level trigger to prevent modification |
-| HTTPS enforcement | Depends on Render/proxy | Add HSTS header for strict HTTPS enforcement |
+| Employee login fallback | Legacy env-based fallback passwords removed (fails closed when unset) | — (closed December 2026) |

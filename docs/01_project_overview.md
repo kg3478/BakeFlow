@@ -56,7 +56,7 @@ Bakery businesses — especially small to medium Indian bakeries — face signif
 |--------|-------------|
 | Inventory Ingredients | Add/edit ingredients, rate history, stock tracking, atomic increment/decrement, low-stock alerts, soft delete/restore |
 | Inventory Packaging | Same as ingredients but for packaging materials (boxes, boards, bags, stickers) |
-| Product Catalog | Add products with category, emoji, cost price, selling price, auto-calculated margin |
+| Product Catalog | Add products with category, emoji, cost price, selling price, auto-calculated markup |
 | Custom Orders | Track bespoke cake orders with delivery scheduling |
 | Sales and Invoicing | Create GST invoices (subtotal, discount, GST %, payment method), WhatsApp delivery, inventory deduction flag |
 | AI Invoice Scanner | Upload photo of supplier invoice, Gemini Vision extracts all line items to JSON |
@@ -76,9 +76,9 @@ Bakery businesses — especially small to medium Indian bakeries — face signif
 
 ## 6. Subscription Plans
 
-| Plan | AI Scans/month | WhatsApp/month | Max Concurrent Bakeries |
-|------|---------------|----------------|--------------------------|
-| Free Beta | 30 | 50 | 5 |
+| Plan | AI Scans/month | WhatsApp/month | Platform Cap |
+|------|---------------|----------------|--------------|
+| Free Beta | 30 | 50 | 5 active free bakeries (platform-wide) |
 | Starter | 200 | 500 | Unlimited |
 | Pro | 1,000 | 2,000 | Unlimited |
 
