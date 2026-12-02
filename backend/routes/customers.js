@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../sheets/sheetsClient');
 
 function strip(row) { const { _rowIndex, ...rest } = row; return rest; }
-function emp(req) { return { name: req.headers['x-employee-name']||'Unknown', email: req.headers['x-employee-email']||'' }; }
+function emp(req) { return db.actorFromReq(req); }
 
 // GET all customers
 router.get('/', async (req, res) => {

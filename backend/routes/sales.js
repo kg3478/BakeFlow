@@ -4,7 +4,7 @@ const db = require('../sheets/sheetsClient');
 const enforceQuota = require('../middleware/quotaEnforcer');
 
 function strip(row) { const { _rowIndex, ...rest } = row; return rest; }
-function emp(req) { return { name: req.headers['x-employee-name']||'Unknown', email: req.headers['x-employee-email']||'' }; }
+function emp(req) { return db.actorFromReq(req); }
 
 async function nextInvoiceNumber() {
   return db.nextInvoiceNumber();

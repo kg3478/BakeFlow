@@ -211,8 +211,8 @@ Return ONLY the JSON array with no explanation, no markdown, no extra text.`;
       throw lastError || new Error('All candidate Gemini models failed to process the invoice.');
     }
 
-    const employeeName = req.user?.name || req.headers['x-employee-name'] || 'Unknown';
-    const employeeEmail = req.user?.email || req.headers['x-employee-email'] || '';
+    const employeeName = db.actorFromReq(req).name;
+    const employeeEmail = db.actorFromReq(req).email;
     await db.addLog('SCAN_INVOICE', `${items.length} items detected`, employeeName, employeeEmail, 'SupplierInvoice', '');
 
     res.json({ items, count: items.length });

@@ -45,6 +45,7 @@ router.get('/ingredients', async (req, res) => {
     const csv = jsonToCsv(list, ['id', 'name', 'cat', 'unit', 'rate', 'stockQty', 'minAlert']);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=ingredients_export.csv');
+    await db.logReq(req, 'EXPORT_DATA', 'Ingredients CSV export', 'Export', 'ingredients');
     res.status(200).send(csv);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -61,6 +62,7 @@ router.get('/packaging', async (req, res) => {
     const csv = jsonToCsv(list, ['id', 'name', 'type', 'size', 'rate', 'vendor', 'stockQty', 'minAlert']);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=packaging_export.csv');
+    await db.logReq(req, 'EXPORT_DATA', 'Packaging CSV export', 'Export', 'packaging');
     res.status(200).send(csv);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -77,6 +79,7 @@ router.get('/products', async (req, res) => {
     const csv = jsonToCsv(list, ['id', 'name', 'cat', 'emoji', 'cost', 'sell', 'margin']);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=products_export.csv');
+    await db.logReq(req, 'EXPORT_DATA', 'Products CSV export', 'Export', 'products');
     res.status(200).send(csv);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -93,6 +96,7 @@ router.get('/sales', async (req, res) => {
     const csv = jsonToCsv(list, ['id', 'invoiceNumber', 'customerName', 'customerPhone', 'customerCity', 'subtotal', 'discountAmt', 'gstAmt', 'totalAmount', 'paymentMethod', 'date', 'timestamp', 'createdBy']);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=sales_export.csv');
+    await db.logReq(req, 'EXPORT_DATA', 'Sales CSV export', 'Export', 'sales');
     res.status(200).send(csv);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -109,6 +113,7 @@ router.get('/customers', async (req, res) => {
     const csv = jsonToCsv(list, ['id', 'name', 'phone', 'email', 'city', 'address', 'totalOrders', 'totalValue', 'lastOrderDate', 'createdAt']);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=customers_export.csv');
+    await db.logReq(req, 'EXPORT_DATA', 'Customers CSV export', 'Export', 'customers');
     res.status(200).send(csv);
   } catch (err) {
     res.status(500).json({ error: err.message });

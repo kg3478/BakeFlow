@@ -1527,8 +1527,8 @@ async function saveNewMasterPackaging(e) {
 
 // ── Add Product Modal ─────────────────────────────────────────
 function showAddProduct() {
-  var calcCost = parseFloat(document.getElementById('r-cost').textContent) || 0;
-  var calcSell = parseFloat(document.getElementById('r-selling').textContent) || 0;
+  var calcCost = Math.round((parseFloat(document.getElementById('r-cost').textContent) || 0) * 100) / 100;
+  var calcSell = Math.round((parseFloat(document.getElementById('r-selling').textContent) || 0) * 100) / 100;
   var calcName = document.getElementById('calc-name').value || '';
   // The calculator works in batch totals; the catalog sells per piece.
   // For a batch of N, store the per-piece cost and price — otherwise a

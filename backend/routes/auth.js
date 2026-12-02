@@ -150,6 +150,7 @@ router.post('/google', async (req, res) => {
       userId: dbUser ? dbUser.id : null
     };
     const jwtToken = generateToken(userPayload);
+    await db.addLogForTenant(tenantId, 'LOGIN', 'Signed in with Google', `${userPayload.name} (${role === 'platform_admin' ? 'Platform Admin' : 'Owner'})`, userPayload.email, 'Session', '');
 
     // Record session for DB-backed owner users
     let sessionId = null;
@@ -237,6 +238,7 @@ router.post('/employee', async (req, res) => {
       };
 
       const sessionId = await recordSession(user.id, user.tenantId, req);
+      await db.addLogForTenant(user.tenantId, 'LOGIN', 'Employee signed in', `${user.name} (Employee)`, user.email || user.username || '', 'Session', sessionId || '');
       return res.json({
         success: true,
         token: generateToken(userPayload),
@@ -271,6 +273,7 @@ router.post('/employee', async (req, res) => {
         tenantId: user.tenantId
       };
       const sessionId = await recordSession(user.id, user.tenantId, req);
+      await db.addLogForTenant(user.tenantId, 'LOGIN', 'Employee signed in', `${user.name} (Employee)`, user.email || user.username || '', 'Session', sessionId || '');
       return res.json({
         success: true,
         token: generateToken(userPayload),
@@ -293,6 +296,7 @@ router.post('/employee', async (req, res) => {
       employeeIndex: idx,
       tenantId
     };
+    await db.addLogForTenant(tenantId, 'LOGIN', 'Employee signed in (legacy account)', `${empName} (Employee)`, '', 'Session', '');
     return res.json({
       success: true,
       token: generateToken(userPayload),
@@ -562,6 +566,7 @@ router.post('/otp-verify', async (req, res) => {
       }
     });
 
+    await db.addLogForTenant(user.tenantId, 'PASSWORD_SET_VIA_OTP', 'Password set via WhatsApp OTP verification', `${user.name} (Owner)`, user.email, 'User', user.id);
     res.json({ success: true, message: 'Password updated successfully! You can now log in using your new password.' });
   } catch (err) {
     console.error('[OTP Verify] Failed:', err.message);

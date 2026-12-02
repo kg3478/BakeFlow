@@ -44,10 +44,10 @@ router.post('/', async (req, res) => {
 
     if (existing) {
       await db.updateRow('Orders', existing._rowIndex, rowData);
-      await db.addLog('Updated Order', order.name);
+      await db.logReq(req, 'Updated Order', order.name, 'Order', order.id || '');
     } else {
       await db.append('Orders', rowData);
-      await db.addLog('Saved Order', order.name);
+      await db.logReq(req, 'Saved Order', order.name, 'Order', order.id || '');
     }
 
     res.json(order);
@@ -73,7 +73,7 @@ router.delete('/:id', async (req, res) => {
       date: row.date, timestamp: row.timestamp,
       orderData: order, deleted: 'true', deletedAt: Date.now(),
     });
-    await db.addLog('Deleted Order', row.name);
+    await db.logReq(req, 'Deleted Order', row.name, 'Order', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -96,7 +96,7 @@ router.post('/:id/restore', async (req, res) => {
       date: row.date, timestamp: row.timestamp,
       orderData: order, deleted: '', deletedAt: '',
     });
-    await db.addLog('Restored Order', row.name);
+    await db.logReq(req, 'Restored Order', row.name, 'Order', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -111,7 +111,7 @@ router.delete('/:id/hard', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     await db.deleteRow('Orders', row._rowIndex);
-    await db.addLog('Hard Deleted Order', row.name);
+    await db.logReq(req, 'Hard Deleted Order', row.name, 'Order', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

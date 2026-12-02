@@ -7,8 +7,9 @@ const requireRole = require('../middleware/requireRole');
 router.post('/', async (req, res) => {
   try {
     const { action, details, entityType, entityId } = req.body;
-    const employeeName  = req.headers['x-employee-name']  || 'Unknown';
-    const employeeEmail = req.headers['x-employee-email'] || '';
+    const actor = db.actorFromReq(req);
+    const employeeName  = actor.name;
+    const employeeEmail = actor.email;
     await db.addLog(action, details, employeeName, employeeEmail, entityType || '', entityId || '');
     res.json({ success: true });
   } catch (err) {

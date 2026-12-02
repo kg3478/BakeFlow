@@ -30,7 +30,7 @@ router.post('/', async (req, res) => {
       minAlert: 0,
     };
     await db.append('Packaging', item);
-    await db.addLog('ADD_PACKAGING', name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Packaging', item.id);
+    await db.addLog('ADD_PACKAGING', name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', item.id);
     res.json(item);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -48,7 +48,7 @@ router.put('/:id/rate', async (req, res) => {
     row.rateHistory = req.body.rateHistory || row.rateHistory || [];
 
     await db.updateRow('Packaging', row._rowIndex, row);
-    await db.addLog('UPDATE_PACKAGING_RATE', `${row.name}: ₹${row.rate}`, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Packaging', row.id);
+    await db.addLog('UPDATE_PACKAGING_RATE', `${row.name}: ₹${row.rate}`, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', row.id);
     res.json(strip(row));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -61,8 +61,8 @@ router.put('/:id/stock', async (req, res) => {
     const rows = await db.getAll('Packaging');
     const row = rows.find(r => r.id === req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
-    const employeeName = req.headers['x-employee-name'] || 'Unknown';
-    const employeeEmail = req.headers['x-employee-email'] || '';
+    const employeeName = db.actorFromReq(req).name;
+    const employeeEmail = db.actorFromReq(req).email;
     const oldQty = row.stockQty || 0;
     row.stockQty = Number(req.body.stockQty) || 0;
     row.minAlert = Number(req.body.minAlert) || 0;
@@ -85,7 +85,7 @@ router.delete('/:id', async (req, res) => {
     row.deleted = true;
     row.deletedAt = Date.now();
     await db.updateRow('Packaging', row._rowIndex, row);
-    await db.addLog('DELETE_PACKAGING', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Packaging', row.id);
+    await db.addLog('DELETE_PACKAGING', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', row.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -102,7 +102,7 @@ router.post('/:id/restore', async (req, res) => {
     row.deleted = false;
     row.deletedAt = '';
     await db.updateRow('Packaging', row._rowIndex, row);
-    await db.addLog('RESTORE_PACKAGING', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Packaging', row.id);
+    await db.addLog('RESTORE_PACKAGING', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', row.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -117,7 +117,7 @@ router.delete('/:id/hard', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     await db.deleteRow('Packaging', row._rowIndex);
-    await db.addLog('HARD_DELETE_PACKAGING', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Packaging', row.id);
+    await db.addLog('HARD_DELETE_PACKAGING', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', row.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -135,7 +135,7 @@ router.post('/:id/decrement', async (req, res) => {
       where: { id: req.params.id },
       data: { stockQty: Math.max(0, (Number(current.stockQty) || 0) - amount) }
     });
-    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${applied} (New: ${updated.stockQty})`, req.user?.name||'', req.user?.email||'', 'Packaging', updated.id);
+    await db.addLog('DECREMENT_STOCK', `${updated.name}: -${applied} (New: ${updated.stockQty})`, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', updated.id);
     res.json({ ...strip(updated), appliedAmount: applied, clamped: applied < amount });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -148,7 +148,7 @@ router.post('/:id/increment', async (req, res) => {
       where: { id: req.params.id },
       data: { stockQty: { increment: amount } }
     });
-    await db.addLog('INCREMENT_STOCK', `${updated.name}: +${amount} (New: ${updated.stockQty})`, req.user?.name||'', req.user?.email||'', 'Packaging', updated.id);
+    await db.addLog('INCREMENT_STOCK', `${updated.name}: +${amount} (New: ${updated.stockQty})`, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Packaging', updated.id);
     res.json(strip(updated));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

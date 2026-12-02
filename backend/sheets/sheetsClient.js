@@ -646,6 +646,63 @@ class SheetsClient {
       entityId,
     });
   }
+
+  // Resolve WHO performed a request from the verified JWT (req.user) — never
+  // from client-supplied headers, which anyone can spoof and which the
+  // frontend often doesn't send (those logs used to read "Unknown").
+  // The returned name carries the role in brackets, e.g. "Asha (Employee)" or
+  // "Kartik Garg (Owner)", so the Audit Log page shows at a glance whether an
+  // action was done by the owner or by a staff member.
+  actorFromReq(req) {
+    const u = (req && req.user) || {};
+    const name = u.name || u.username || 'Unknown';
+    const email = u.email || '';
+    const raw = String(u.role || '').toLowerCase();
+    const role = raw === 'employee' ? 'Employee'
+      : raw === 'owner' ? 'Owner'
+      : raw === 'platform_admin' ? 'Platform Admin'
+      : raw === 'admin' ? 'Admin'
+      : (u.isDemo ? 'Demo' : 'Owner');
+    return { name: `${name} (${role})`, email };
+  }
+
+  // Audit-log an action performed by the current request's user.
+  // Never throws: an audit failure must not fail the action itself.
+  async logReq(req, action, details, entityType = '', entityId = '') {
+    try {
+      const a = this.actorFromReq(req);
+      await this.addLog(action, details, a.name, a.email, entityType, entityId);
+    } catch (e) {
+      console.warn('[Audit] log failed:', e.message);
+    }
+  }
+
+  // Audit-log into a SPECIFIC tenant's log, for events that happen outside a
+  // tenant-scoped request: logins (no JWT exists yet) and platform-admin
+  // actions (the admin's JWT belongs to no bakery). Written with an explicit
+  // tenantId via Prisma directly, mirroring addLog's field shape.
+  async addLogForTenant(tenantId, action, details, employeeName = '', employeeEmail = '', entityType = '', entityId = '') {
+    try {
+      if (!tenantId) return;
+      await this.prisma.auditLog.create({
+        data: {
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          tenantId,
+          timestamp: Date.now(),
+          date: new Date().toLocaleDateString('en-IN'),
+          time: new Date().toLocaleTimeString('en-IN'),
+          employeeName,
+          employeeEmail,
+          action,
+          details: details || '',
+          entityType,
+          entityId,
+        }
+      });
+    } catch (e) {
+      console.warn('[Audit] tenant log failed:', e.message);
+    }
+  }
 }
 
 module.exports = new SheetsClient();

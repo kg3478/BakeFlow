@@ -505,7 +505,8 @@
             <strong style="color:var(--gold)">💡 Cost Calculation Basis</strong><br>
             Gemini Flash Vision: <strong>~$0.00025 per invoice scan</strong> &nbsp;|&nbsp;
             Twilio WhatsApp: <strong>~$0.005 per message</strong> &nbsp;|&nbsp;
-            Neon PostgreSQL Free: <strong>$0 (up to 0.5 GB)</strong><br>
+            Neon PostgreSQL Free: <strong>$0 (up to 0.5 GB)</strong> &nbsp;|&nbsp;
+            Rupee figures use an approximate rate of <strong>$1 = ₹84</strong><br>
             <span style="font-size:11px;opacity:0.7">Estimates only — verify exact billing on Google AI Studio and Twilio Console dashboards.</span>
           </div>
         </div>
@@ -521,6 +522,7 @@
                   <th>Plan</th>
                   <th>Users</th>
                   <th>Sessions</th>
+                  <th>Last Active</th>
                   <th>Invoices</th>
                   <th>AI Scans (Total)</th>
                   <th>AI Scans (Mo)</th>
@@ -531,7 +533,7 @@
                 </tr>
               </thead>
               <tbody id="analytics-tbody">
-                <tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:20px">Loading…</td></tr>
+                <tr><td colspan="12" style="text-align:center;color:var(--text-muted);padding:20px">Loading…</td></tr>
               </tbody>
             </table>
           </div>
@@ -818,8 +820,8 @@
         document.getElementById('an-wa-total').textContent     = usage.allTime.whatsapp;
         document.getElementById('an-scans-month').textContent  = usage.thisMonth.scans;
         document.getElementById('an-wa-month').textContent     = usage.thisMonth.whatsapp;
-        document.getElementById('an-cost-month').textContent   = '$' + usage.thisMonth.cost.toFixed(4);
-        document.getElementById('an-cost-total').textContent   = '$' + usage.allTime.cost.toFixed(4);
+        document.getElementById('an-cost-month').textContent   = '$' + usage.thisMonth.cost.toFixed(4) + ' (≈ ₹' + Math.round(usage.thisMonth.cost * 84) + ')';
+        document.getElementById('an-cost-total').textContent   = '$' + usage.allTime.cost.toFixed(4) + ' (≈ ₹' + Math.round(usage.allTime.cost * 84) + ')';
 
         // MoM
         document.getElementById('an-scans-last').textContent  = usage.lastMonth.scans;
@@ -847,13 +849,14 @@
             <td><span style="font-weight:600;${planClass}">${b.plan.toUpperCase()}</span></td>
             <td>${b.users}</td>
             <td>${b.sessions}</td>
+            <td>${b.lastActive ? new Date(b.lastActive).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
             <td>${b.invoices}</td>
             <td style="color:#a78bfa;font-weight:600">${b.scansTotal}</td>
             <td>${b.scansMo}</td>
             <td style="color:#34d399;font-weight:600">${b.whatsappTotal}</td>
             <td>${b.whatsappMo}</td>
-            <td style="color:var(--danger);font-weight:600">$${b.estimatedCost}</td>
-            <td>$${b.monthlyCost}</td>
+            <td style="color:var(--danger);font-weight:600">$${b.estimatedCost}<br><span style="font-size:11px;color:var(--text-muted);font-weight:400">≈ ₹${Math.round(b.estimatedCost * 84)}</span></td>
+            <td>$${b.monthlyCost}<br><span style="font-size:11px;color:var(--text-muted)">≈ ₹${Math.round(b.monthlyCost * 84)}</span></td>
           </tr>`;
         }).join('');
       } catch (err) {

@@ -2,7 +2,9 @@
 
 A **production-ready, multi-tenant SaaS ERP** built for bakery businesses. Covers the full business lifecycle — inventory, billing, CRM, AI automation, team management, and a public API for website integration.
 
-Live on Render · PostgreSQL on Neon · Google OAuth · Twilio WhatsApp · Gemini AI
+Live at **[bakeflow.in](https://bakeflow.in)** — Render · PostgreSQL on Neon · Google OAuth · Twilio WhatsApp · Gemini AI
+
+> **Try it now:** open [bakeflow.in](https://bakeflow.in) and click **Try Demo** — a full sample bakery, no sign-up. The demo resets and reseeds itself on every login, so it is always safe to explore.
 
 ---
 
@@ -12,18 +14,19 @@ Live on Render · PostgreSQL on Neon · Google OAuth · Twilio WhatsApp · Gemin
 |---|---|
 | **Inventory** | Ingredients + packaging — stock tracking, rate history, low-stock alerts, atomic increment/decrement |
 | **Products & Costing** | Product catalog with auto-calculated cost, selling price, and profit margin |
+| **Cost Calculator** | Batch recipe costing with per-ingredient wastage, two labour methods (Simple effort-points and Advanced time-based), overhead allocation from monthly operating costs, per-piece pricing for batch products, and honest pricing outputs — target markup, true margin and food-cost % side by side |
 | **Sales & GST Invoices** | Create GST-ready invoices, apply discounts, send to customer via WhatsApp (Twilio) |
-| **AI Invoice Scanner** | Photograph a supplier invoice → Gemini Vision extracts all line items automatically |
+| **AI Invoice Scanner** | Photograph a supplier invoice → Gemini Vision extracts all line items automatically. Pack-size aware: a 100 g and a 500 g pack of the same product merge into one ingredient (packs × pack size added to stock) at a weighted-average rate, so inventory value always equals cash spent |
 | **CRM** | Full customer history — order count, total spend, last order date — self-healing stats |
 | **Custom Orders** | Track and manage custom cake orders with delivery scheduling |
 | **Team Management** | Employee accounts (username + password), role-based access, login session history |
-| **Audit Log** | Immutable trail of every action by every employee across all modules |
+| **Audit Log** | Trail of every action across all modules — inventory, sales, settings, team changes, logins, data exports, API keys and platform-admin actions — each stamped with the actor's name **and role** (Owner / Employee / Platform Admin) taken from the verified login token, never from client-supplied data |
 | **Reports** | Revenue trends, top products, period-over-period comparisons |
 | **Data Export** | CSV download for ingredients, packaging, products, sales, and customers |
 | **Public REST API** | `/v1/products`, `/v1/stock`, `/v1/orders` — API-key authenticated for website integration |
 | **Embeddable Widget** | Drop a live product catalog on any external website with a single `<script>` tag |
 | **Webhooks** | HMAC-SHA256 signed `POST` notifications on `order.placed` events |
-| **Platform Admin Console** | Separate `/admin` portal to manage all bakery tenants, approve signups, view usage + API cost estimates |
+| **Platform Admin Console** | Separate `/admin` portal to manage all bakery tenants, approve signups, suspend/reactivate, reset passwords — plus a **Usage & Costs** page: per-bakery AI scans, WhatsApp messages, invoices, users, sessions, last-active date and estimated running cost (USD with ₹ approximations) |
 
 ---
 
@@ -36,7 +39,7 @@ Live on Render · PostgreSQL on Neon · Google OAuth · Twilio WhatsApp · Gemin
 | **Database** | PostgreSQL (Neon — serverless) |
 | **ORM** | Prisma 7 |
 | **Auth** | Google OAuth 2.0 + JWT + bcrypt (cost 12) |
-| **AI** | Google Gemini 1.5 Flash (Vision API) |
+| **AI** | Google Gemini Vision (1.5 Flash → 2.0 Flash fallback chain) |
 | **Messaging** | Twilio WhatsApp API |
 | **Frontend** | Vanilla JS + HTML/CSS — no framework, no build step |
 | **Deployment** | Render (single service — backend serves frontend statically) |
@@ -80,6 +83,7 @@ Neon PostgreSQL
 
 - **Tenant isolation**: Prisma query extension injects `WHERE tenantId = ?` on every read/write automatically — cross-tenant data leakage is architecturally impossible
 - **JWT auth**: Tokens carry `tenantId`, `role`, `userId` — verified on every request
+- **Audit identity**: The actor recorded for every action comes from the verified JWT on the server — it cannot be spoofed by the client
 - **Role-based access**: `owner` > `admin` > `employee` — enforced per route via middleware
 - **Suspended tenants**: Locked out in real-time on every API call — no stale sessions
 - **API keys**: Stored as SHA-256 hashes only — raw key shown once at creation
@@ -144,6 +148,12 @@ Add all environment variables in the Render dashboard. See [`DEPLOYMENT_CHECKLIS
 | Pro | 1,000 | 2,000 | Unlimited |
 
 Quotas enforced by counting `AuditLog` entries — no separate counter table.
+
+---
+
+## Demo Mode
+
+The **Try Demo** button on the login page issues a demo session for a dedicated sample tenant — no password, no sign-up. On every demo login the sample data (ingredients, packaging, products, customers, invoices, saved calculations, settings) is wiped and reseeded, so each visitor starts from the same rich, clean bakery. Seeding is upsert-based and self-healing: a single bad row can never leave the demo empty.
 
 ---
 

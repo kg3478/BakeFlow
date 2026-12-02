@@ -132,6 +132,7 @@ router.post('/tenants', async (req, res) => {
         });
       }
 
+      await db.addLogForTenant(updatedTenant.id, 'ADMIN_ONBOARD', 'Bakery details updated by platform admin', 'Platform Admin', '', 'Tenant', updatedTenant.id);
       return res.json(updatedTenant);
     }
 
@@ -177,8 +178,15 @@ router.post('/tenants', async (req, res) => {
         key: 'labour',
         tenantId: tenant.id,
         value: {
-          rates: { head: 200, deco: 180, pack: 100, delivery: 150, min: 100 },
-          times: { prep: 30, bake: 45, decoSimple: 30, decoComplex: 120, pack: 15 }
+          roles: [
+            { role: 'Baker', staffCount: 2, monthlySalary: 30000 },
+            { role: 'Cake Decorator', staffCount: 1, monthlySalary: 35000 },
+            { role: 'Production Helper', staffCount: 2, monthlySalary: 18000 }
+          ],
+          workingDays: 26,
+          workingHours: 8,
+          productiveTimePct: 75,
+          dailyEffortPoints: 10
         }
       }
     });
@@ -188,12 +196,21 @@ router.post('/tenants', async (req, res) => {
         key: 'overhead',
         tenantId: tenant.id,
         value: {
-          fixed: { rent: 15000, elec: 3000, gas: 1500, internet: 500, clean: 1000, days: 25, orders: 3 },
-          toggles: { elec: true, gas: true, water: true, rent: true, clean: true, depr: false, admin: false, gst: false }
+          roles: [
+            { role: 'Cashier & Sales', staffCount: 1, monthlySalary: 18000 },
+            { role: 'Delivery Partner', staffCount: 1, monthlySalary: 15000 }
+          ],
+          occupancy: { rent: 15000, society: 1000, other: 0 },
+          utilities: { electricity: 3000, gas: 1500, water: 500, fuel: 500, other: 0 },
+          admin: { internetPhone: 800, software: 1200, professional: 1000, insurance: 500, other: 0 },
+          marketing: { promo: 1500, commission: 2000, other: 0 },
+          delivery: { fuel: 1000, thirdParty: 1500, other: 0 },
+          maintenance: { repairs: 1000, cleaning: 1000, misc: 500 }
         }
       }
     });
 
+    await db.addLogForTenant(tenant.id, 'ADMIN_ONBOARD', `Bakery onboarded by platform admin (plan: ${tenant.plan})`, 'Platform Admin', '', 'Tenant', tenant.id);
     res.json(tenant);
   } catch (err) {
     console.error('[Admin] Tenant onboarding failed:', err);
@@ -212,6 +229,7 @@ router.put('/tenants/:id/suspend', async (req, res) => {
       where: { id: req.params.id },
       data: { status: 'suspended' }
     });
+    await db.addLogForTenant(tenant.id, 'ADMIN_SUSPEND', 'Bakery suspended by platform admin', 'Platform Admin', '', 'Tenant', tenant.id);
     res.json(tenant);
   } catch (err) {
     if (err.code === 'P2025') {
@@ -230,6 +248,7 @@ router.put('/tenants/:id/reactivate', async (req, res) => {
       where: { id: req.params.id },
       data: { status: 'active' }
     });
+    await db.addLogForTenant(tenant.id, 'ADMIN_REACTIVATE', 'Bakery reactivated by platform admin', 'Platform Admin', '', 'Tenant', tenant.id);
     res.json(tenant);
   } catch (err) {
     if (err.code === 'P2025') {
@@ -269,6 +288,7 @@ router.put('/tenants/:id/reset-password', async (req, res) => {
       data: { password: hashedPassword }
     });
 
+    await db.addLogForTenant(tenant.id, 'ADMIN_RESET_PASSWORD', 'Owner password reset by platform admin', 'Platform Admin', '', 'Tenant', tenant.id);
     res.json({ success: true, message: `Password updated for the owner of "${tenant.name}".` });
   } catch (err) {
     console.error('[Admin] Reset password failed:', err);
@@ -431,6 +451,7 @@ router.put('/tenants/:id/approve', async (req, res) => {
       }
     });
 
+    await db.addLogForTenant(tenant.id, 'ADMIN_APPROVE', 'Onboarding request approved by platform admin', 'Platform Admin', '', 'Tenant', tenant.id);
     res.json({ success: true, message: 'Onboarding request approved!' });
   } catch (err) {
     console.error('[Admin] Approve failed:', err);
@@ -489,7 +510,7 @@ router.get('/stats', async (req, res) => {
     });
 
     const perBakery = await Promise.all(tenants.map(async (t) => {
-      const [scansTotal, whatsappTotal, scansMo, whatsappMo, invoices, orders, users, sessions] =
+      const [scansTotal, whatsappTotal, scansMo, whatsappMo, invoices, orders, users, sessions, lastLog] =
         await Promise.all([
           db.prisma.auditLog.count({ where: { tenantId: t.id, action: 'SCAN_INVOICE' } }),
           db.prisma.auditLog.count({ where: { tenantId: t.id, action: 'SEND_WHATSAPP' } }),
@@ -498,7 +519,8 @@ router.get('/stats', async (req, res) => {
           db.prisma.salesInvoice.count({ where: { tenantId: t.id, deleted: false } }),
           db.prisma.order.count({ where: { tenantId: t.id, deleted: false } }),
           db.prisma.user.count({ where: { tenantId: t.id, deleted: false } }),
-          db.prisma.userSession.count({ where: { tenantId: t.id } })
+          db.prisma.userSession.count({ where: { tenantId: t.id } }),
+          db.prisma.auditLog.findFirst({ where: { tenantId: t.id }, orderBy: { timestamp: 'desc' }, select: { timestamp: true } })
         ]);
 
       // Cost estimates (approximate API costs)
@@ -511,6 +533,7 @@ router.get('/stats', async (req, res) => {
         plan: t.plan, status: t.status, createdAt: t.createdAt,
         scansTotal, whatsappTotal, scansMo, whatsappMo,
         invoices, orders, users, sessions,
+        lastActive: lastLog ? new Date(lastLog.timestamp).toISOString() : null,
         estimatedCost: +estimatedCost.toFixed(4),
         monthlyCost:   +monthlyCost.toFixed(4)
       };

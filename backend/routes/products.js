@@ -28,7 +28,7 @@ router.post('/', async (req, res) => {
       deletedAt: '',
     };
     await db.append('Products', item);
-    await db.addLog('Added Product', name);
+    await db.logReq(req, 'Added Product', name, 'Product', item.id || '');
     res.json(item);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -44,7 +44,7 @@ router.delete('/:id', async (req, res) => {
     row.deleted = true;
     row.deletedAt = Date.now();
     await db.updateRow('Products', row._rowIndex, row);
-    await db.addLog('Deleted Product', row.name);
+    await db.logReq(req, 'Deleted Product', row.name, 'Product', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -60,7 +60,7 @@ router.post('/:id/restore', async (req, res) => {
     row.deleted = false;
     row.deletedAt = '';
     await db.updateRow('Products', row._rowIndex, row);
-    await db.addLog('Restored Product', row.name);
+    await db.logReq(req, 'Restored Product', row.name, 'Product', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -74,7 +74,7 @@ router.delete('/:id/hard', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     await db.deleteRow('Products', row._rowIndex);
-    await db.addLog('Hard Deleted Product', row.name);
+    await db.logReq(req, 'Hard Deleted Product', row.name, 'Product', row.id || '');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

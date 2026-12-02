@@ -65,6 +65,7 @@ router.post('/', async (req, res) => {
         active: true
       }
     });
+    await db.logReq(req, 'CREATE_EMPLOYEE', `${user.name} (${user.username})`, 'User', user.id);
 
     res.json({
       id: user.id,
@@ -97,6 +98,7 @@ router.put('/:id', async (req, res) => {
       where: { id: req.params.id, tenantId },
       data: updateData
     });
+    await db.logReq(req, 'UPDATE_EMPLOYEE', `${user.name} (${user.username})`, 'User', user.id);
 
     res.json({
       id: user.id,
@@ -118,10 +120,11 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const tenantId = req.user.tenantId;
   try {
-    await db.prisma.user.update({
+    const removedUser = await db.prisma.user.update({
       where: { id: req.params.id, tenantId },
       data: { active: false, deleted: true, deletedAt: new Date() }
     });
+    await db.logReq(req, 'DELETE_EMPLOYEE', `${removedUser.name} (${removedUser.username})`, 'User', removedUser.id);
     res.json({ success: true });
   } catch (err) {
     if (err.code === 'P2025') {
@@ -175,6 +178,7 @@ router.post('/logout', async (req, res) => {
       where: { id: sessionId, tenantId: req.user.tenantId },
       data: { logoutAt: new Date() }
     });
+    await db.logReq(req, 'LOGOUT', 'Session ended', 'Session', sessionId);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -214,6 +218,7 @@ router.post('/change-own-password', async (req, res) => {
       data: { password: hashedPassword }
     });
 
+    await db.logReq(req, 'CHANGE_PASSWORD', 'Own password changed', 'User', user.id);
     res.json({ success: true, message: 'Password updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

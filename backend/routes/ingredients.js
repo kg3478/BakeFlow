@@ -31,7 +31,7 @@ router.post('/', async (req, res) => {
       minAlert: 0,
     };
     await db.append('Ingredients', item);
-    await db.addLog('ADD_INGREDIENT', name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Ingredient', item.id);
+    await db.addLog('ADD_INGREDIENT', name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Ingredient', item.id);
     res.json(item);
   } catch (err) {
     console.error('[ingredients] POST:', err.message);
@@ -51,7 +51,7 @@ router.put('/:id/rate', async (req, res) => {
     row.rateHistory = req.body.rateHistory || row.rateHistory || [];
 
     await db.updateRow('Ingredients', row._rowIndex, row);
-    await db.addLog('UPDATE_INGREDIENT_RATE', `${row.name}: ₹${row.rate}`, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Ingredient', row.id);
+    await db.addLog('UPDATE_INGREDIENT_RATE', `${row.name}: ₹${row.rate}`, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Ingredient', row.id);
     res.json(strip(row));
   } catch (err) {
     console.error('[ingredients] PUT rate:', err.message);
@@ -65,8 +65,8 @@ router.put('/:id/stock', async (req, res) => {
     const rows = await db.getAll('Ingredients');
     const row = rows.find(r => r.id === req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
-    const employeeName = req.headers['x-employee-name'] || 'Unknown';
-    const employeeEmail = req.headers['x-employee-email'] || '';
+    const employeeName = db.actorFromReq(req).name;
+    const employeeEmail = db.actorFromReq(req).email;
     const oldQty = row.stockQty || 0;
     row.stockQty = Number(req.body.stockQty) || 0;
     row.minAlert = Number(req.body.minAlert) || 0;
@@ -89,7 +89,7 @@ router.delete('/:id', async (req, res) => {
     row.deleted = true;
     row.deletedAt = Date.now();
     await db.updateRow('Ingredients', row._rowIndex, row);
-    await db.addLog('DELETE_INGREDIENT', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Ingredient', row.id);
+    await db.addLog('DELETE_INGREDIENT', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Ingredient', row.id);
     res.json({ success: true });
   } catch (err) {
     console.error('[ingredients] DELETE:', err.message);
@@ -107,7 +107,7 @@ router.post('/:id/restore', async (req, res) => {
     row.deleted = false;
     row.deletedAt = '';
     await db.updateRow('Ingredients', row._rowIndex, row);
-    await db.addLog('RESTORE_INGREDIENT', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Ingredient', row.id);
+    await db.addLog('RESTORE_INGREDIENT', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Ingredient', row.id);
     res.json({ success: true });
   } catch (err) {
     console.error('[ingredients] restore:', err.message);
@@ -123,7 +123,7 @@ router.delete('/:id/hard', async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Not found' });
 
     await db.deleteRow('Ingredients', row._rowIndex);
-    await db.addLog('HARD_DELETE_INGREDIENT', row.name, req.headers['x-employee-name']||'', req.headers['x-employee-email']||'', 'Ingredient', row.id);
+    await db.addLog('HARD_DELETE_INGREDIENT', row.name, db.actorFromReq(req).name, db.actorFromReq(req).email, 'Ingredient', row.id);
     res.json({ success: true });
   } catch (err) {
     console.error('[ingredients] hard delete:', err.message);
@@ -135,8 +135,8 @@ router.delete('/:id/hard', async (req, res) => {
 router.post('/:id/decrement', async (req, res) => {
   try {
     const amount = Number(req.body.amount) || 0;
-    const employeeName = req.headers['x-employee-name'] || 'Unknown';
-    const employeeEmail = req.headers['x-employee-email'] || '';
+    const employeeName = db.actorFromReq(req).name;
+    const employeeEmail = db.actorFromReq(req).email;
 
     // Floor at zero: a sale must never drive stock negative. The amount
     // actually deducted is capped at what is on hand, and reported back
@@ -161,8 +161,8 @@ router.post('/:id/decrement', async (req, res) => {
 router.post('/:id/increment', async (req, res) => {
   try {
     const amount = Number(req.body.amount) || 0;
-    const employeeName = req.headers['x-employee-name'] || 'Unknown';
-    const employeeEmail = req.headers['x-employee-email'] || '';
+    const employeeName = db.actorFromReq(req).name;
+    const employeeEmail = db.actorFromReq(req).email;
 
     const updated = await db.prisma.ingredient.update({
       where: { id: req.params.id },

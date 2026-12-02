@@ -47,6 +47,7 @@ router.post('/', async (req, res) => {
         keyHash
       }
     });
+    await db.logReq(req, 'API_KEY_CREATED', name, 'ApiKey', apiKey.id);
 
     // Return plaintext key ONCE — cannot be retrieved again
     res.json({
@@ -68,6 +69,7 @@ router.delete('/:id', async (req, res) => {
     await db.prisma.apiKey.delete({
       where: { id: req.params.id, tenantId: req.user.tenantId }
     });
+    await db.logReq(req, 'API_KEY_REVOKED', req.params.id, 'ApiKey', req.params.id);
     res.json({ success: true });
   } catch (err) {
     if (err.code === 'P2025') return res.status(404).json({ error: 'API key not found' });

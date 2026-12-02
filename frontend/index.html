@@ -167,7 +167,7 @@
     <div class="nav-section admin-only">Settings</div>
     <div class="nav-item admin-only" onclick="navigate('labour')"><i class="ti ti-users"></i>Labour Settings</div>
     <div class="nav-item admin-only" onclick="navigate('overheads')"><i class="ti ti-building"></i>Overhead Settings</div>
-    <div class="nav-item admin-only" onclick="window.open('/team', '_blank')"><i class="ti ti-users-group"></i>Team Access</div>
+    <div class="nav-item admin-only" onclick="location.href='/team'"><i class="ti ti-users-group"></i>Team Access</div>
     <div class="nav-section admin-only">Reports</div>
     <div class="nav-item admin-only" onclick="navigate('reports')"><i class="ti ti-chart-bar"></i>Analytics</div>
     <div class="nav-item admin-only" onclick="navigate('salesreports')"><i class="ti ti-trending-up"></i>Sales &amp; Revenue</div>
@@ -1413,7 +1413,7 @@
         <i class="ti ti-book" style="font-size:22px;"></i> Core Costing Principles in BakeFlow
       </div>
       <p style="font-size:13.5px;color:var(--bo-muted);line-height:1.5;margin-bottom:12px;">
-        BakeFlow uses a **Direct Costing Model** where only the direct, incremental expenses involved in creating a specific product are counted inside the Cost Calculator. This ensures your margins are accurate and scalable.
+        BakeFlow uses a <strong>Direct Costing Model</strong> where only the direct, incremental expenses involved in creating a specific product are counted inside the Cost Calculator. This ensures your margins are accurate and scalable.
       </p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px;">
         <div style="background:var(--bo-cream);padding:14px;border-radius:8px;border:1px solid var(--bo-border);">
@@ -1443,7 +1443,7 @@
         <i class="ti ti-adjustments" style="font-size:22px;"></i> Simple vs. Advanced Labor Costing
       </div>
       <p style="font-size:13.5px;color:var(--bo-muted);line-height:1.5;margin-bottom:12px;">
-        Labour costing can be calculated using either the **Simple (Effort-Based)** or the **Advanced (Active Time-Based)** method. You can switch between them using the dropdown inside the Cost Calculator.
+        Labour costing can be calculated using either the <strong>Simple (Effort-Based)</strong> or the <strong>Advanced (Active Time-Based)</strong> method. You can switch between them using the dropdown inside the Cost Calculator.
       </p>
       
       <table style="width:100%;font-size:12.5px;border-collapse:collapse;margin:12px 0;">
@@ -1490,8 +1490,8 @@
         <div style="border-left:3px solid var(--bo-gold);padding-left:14px;">
           <strong style="color:var(--bo-brown);font-size:14.0px;display:block;">Case A: Standard Cookie Box (Simple Method)</strong>
           <p style="font-size:12.5px;color:var(--bo-muted);margin-top:4px;line-height:1.45;">
-            1. Open **Cost Calculator**. Add raw materials (chocolate, flour, butter) and packaging box.<br>
-            2. Choose **Simple Method** in the labor section.<br>
+            1. Open <strong>Cost Calculator</strong>. Add raw materials (chocolate, flour, butter) and packaging box.<br>
+            2. Choose <strong>Simple Method</strong> in the labor section.<br>
             3. Rate the difficulty (e.g. standard batch = `1.0 Effort Point`). Labor cost is auto-calculated using the team's capacity.<br>
             4. Adjust margin slider to 60%, save to Catalog as a standard product.
           </p>
@@ -1501,8 +1501,8 @@
         <div style="border-left:3px solid var(--bo-info);padding-left:14px;">
           <strong style="color:var(--bo-brown);font-size:14.0px;display:block;">Case B: 3-Tier Custom Wedding Cake (Advanced Method)</strong>
           <p style="font-size:12.5px;color:var(--bo-muted);margin-top:4px;line-height:1.45;">
-            1. Open **Cost Calculator**, add rich ingredients, packaging, and specific toppers/decorations.<br>
-            2. Select **Advanced Method** in labor costing.<br>
+            1. Open <strong>Cost Calculator</strong>, add rich ingredients, packaging, and specific toppers/decorations.<br>
+            2. Select <strong>Advanced Method</strong> in labor costing.<br>
             3. Set Batch Active Time (e.g., 90 mins for baking/assembly with 2 staff members) and Unit Active Time (e.g., 180 mins decoration for icing detail with 1 decorator).<br>
             4. The system calculates the total direct labor hours, computes labor cost using the team's salary-derived hourly rate, and adds it to the COGS subtotal.
           </p>

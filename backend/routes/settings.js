@@ -28,7 +28,7 @@ router.post('/', requireRole(['admin', 'owner']), async (req, res) => {
     } else {
       await db.append('Settings', { key, value });
     }
-    await db.addLog('Updated Settings', key);
+    await db.logReq(req, 'Updated Settings', key, 'Setting', key);
     res.json({ key, value });
   } catch (err) {
     res.status(500).json({ error: err.message });
