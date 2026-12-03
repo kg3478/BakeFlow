@@ -7,9 +7,9 @@
 // Model (owner decisions, 3 Dec 2026 — see docs/14):
 //   pilot  — free 30-day trial with ALL features (Tier 2 + Tier 3), gated
 //            by a one-time ₹1 Razorpay validation payment at onboarding.
-//   tier2  — "Core": the complete current product. ₹999/mo (launch price,
+//   tier2  — "Base": the complete current product. ₹999/mo (launch price,
 //            struck through from ₹2,999).
-//   tier3  — "Live Bakery": Core + Ready Stock, retail items, returns.
+//   tier3  — "Advanced": Base + Ready Stock, retail items, returns.
 //            ₹1,999/mo (launch price, struck through from ₹4,999).
 //   free   — legacy Free Beta plan (pre-Dec-2026 tenants). Grandfathered:
 //            never sold, never expiry-gated (their planExpiresAt is null).
@@ -19,7 +19,7 @@ const PILOT_DAYS = 30;
 const PLANS = {
   pilot: {
     id: 'pilot',
-    name: 'Free Pilot',
+    name: 'Free Trial',
     price: 1, // ₹1 one-time validation payment, then 30 days free
     anchorPrice: null,
     periodDays: PILOT_DAYS,
@@ -32,7 +32,7 @@ const PLANS = {
   },
   tier2: {
     id: 'tier2',
-    name: 'Core',
+    name: 'Base',
     price: 999,
     anchorPrice: 2999,
     periodDays: 30,
@@ -47,13 +47,13 @@ const PLANS = {
   },
   tier3: {
     id: 'tier3',
-    name: 'Live Bakery',
+    name: 'Advanced',
     price: 1999,
     anchorPrice: 4999,
     periodDays: 30,
     quotas: { gemini_scans: 1000, whatsapp_sends: 2000, email_sends: 2000 },
     features: [
-      'Everything in Core',
+      'Everything in Base',
       'Ready Stock — finished-goods batches with expiry & FEFO',
       'Retail items (candles, caps, poppers) as invoice add-ons',
       'Customer returns handling',
@@ -86,8 +86,11 @@ function publicPlans() {
     return {
       id: p.id,
       name: p.name,
-      price: p.price,
-      anchorPrice: p.anchorPrice,
+      // Prices are not quoted on customer surfaces right now (owner
+      // decision, 3 Dec 2026). Amounts stay in PLANS as the single
+      // server-side source for billing; the public payload hides them.
+      price: null,
+      anchorPrice: null,
       periodDays: p.periodDays,
       quotas: p.quotas,
       features: p.features,

@@ -867,6 +867,49 @@ class SheetsClient {
       console.warn('[Audit] tenant log failed:', e.message);
     }
   }
+
+  // Seed a newly activated bakery's default settings — the labour and
+  // overhead shapes the frontend expects (DEFAULT_LABOUR /
+  // DEFAULT_OVERHEAD in frontend/js/app.js). THE single source: called
+  // by self-serve activation (routes/auth.js request-access) and by the
+  // admin approve path (routes/admin.js), so both flows start a bakery
+  // identically.
+  async seedTenantDefaults(tenantId) {
+    await this.prisma.setting.create({
+      data: {
+        key: 'labour',
+        tenantId,
+        value: {
+          roles: [
+            { role: 'Baker', staffCount: 2, monthlySalary: 30000 },
+            { role: 'Cake Decorator', staffCount: 1, monthlySalary: 35000 },
+            { role: 'Production Helper', staffCount: 2, monthlySalary: 18000 }
+          ],
+          workingDays: 26,
+          workingHours: 8,
+          productiveTimePct: 75
+        }
+      }
+    });
+    await this.prisma.setting.create({
+      data: {
+        key: 'overhead',
+        tenantId,
+        value: {
+          roles: [
+            { role: 'Cashier & Sales', staffCount: 1, monthlySalary: 18000 },
+            { role: 'Delivery Partner', staffCount: 1, monthlySalary: 15000 }
+          ],
+          occupancy: { rent: 15000, society: 1000, other: 0 },
+          utilities: { electricity: 3000, gas: 1500, water: 500, fuel: 500, other: 0 },
+          admin: { internetPhone: 800, software: 1200, professional: 1000, insurance: 500, other: 0 },
+          marketing: { promo: 1500, commission: 2000, other: 0 },
+          delivery: { fuel: 1000, thirdParty: 1500, other: 0 },
+          maintenance: { repairs: 1000, cleaning: 1000, misc: 500 }
+        }
+      }
+    });
+  }
 }
 
 module.exports = new SheetsClient();

@@ -21,14 +21,14 @@ BakeFlow plans work like an Indian mobile recharge, **not** a subscription. Ther
 
 ## The onboarding gate — no payment, no queue
 
-Self-serve onboarding is four steps, and only the last one creates anything the admin can see:
+Self-serve onboarding is four steps; the last one activates the bakery instantly (Build 6 — there is no approval step any more):
 
 1. **Google sign-in** captures the owner identity.
 2. **Email OTP** (`POST /api/auth/request-access/otp` → `verify-otp`) — a verified code marks the EmailOtp row `verifiedAt` and returns a signed 15-minute token binding the verification to the steps after it.
 3. **₹1 payment** (`payment-order` → Razorpay checkout) — creates a `pilot_validation` BillingOrder; the token from step 2 is required to create it.
-4. **Submission** (`POST /api/auth/request-access`) — refuses with `402 PAYMENT_REQUIRED` unless the referenced order exists for that email, is unused, and is **paid**. Only then is the pending tenant created (and the order linked to it, so it can never be replayed).
+4. **Submission = activation** (`POST /api/auth/request-access`) — refuses with `402 PAYMENT_REQUIRED` unless the referenced order exists for that email, is unused, and is **paid**. On success it creates the tenant **already active** on the `pilot` (Free Trial) plan with `planExpiresAt` = payment + 30 days (the trial clock starts at payment), creates the owner account from the password set on the signup form, seeds the default settings (the shared `seedTenantDefaults` helper — the same seed the admin approve path uses), links the order so it can never be replayed, and sends the activation email. The admin console simply shows the new bakery, with its phone number.
 
-The platform admin's own direct-onboard path is separate by design — it is the owner creating a bakery by hand, not a self-serve request entering the queue.
+The platform admin's own direct-onboard path is separate by design — it is the owner creating a bakery by hand, not a self-serve activation. The admin approve endpoint remains for legacy pending tenants and is an idempotent no-op on an already-active bakery.
 
 ## Recharge (purchase & switching)
 

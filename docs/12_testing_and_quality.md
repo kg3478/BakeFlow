@@ -18,7 +18,7 @@ The legacy in-repo test scripts (`test-admin.js`, `test-integration.js`, `test-i
 | Live functional suite | Full API journey against bakeflow.in (demo tenant, self-cleaning) | 57/57 |
 | Live attack battery | Default-password attempts, forged/expired/alg-none tokens, CORS reflection, admin access with a demo token, scan upload abuse | 24/24 blocked |
 
-Local total: **295 automated checks, 0 failures** (including the 39-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, returns-net customer lifetime totals, tier gate — the 25-check billing suite, the 13-check recharge suite, and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo. The billing and recharge suites run entirely in mock mode: the owner's live Razorpay keys are never exercised from the test rig.
+Local total: **309 automated checks, 0 failures** (including the 39-check Ready Stock suite — FEFO, cut maths, expiry, write-off cost, retail blending, returns, returns-net customer lifetime totals, tier gate — the 40-check onboarding suite (Build 6 auto-activation: active-at-payment, ~30-day expiry, owner created, settings seeded), the 33-check tier suite (public plans hide prices; server-side amounts verified), the 25-check billing suite, the 13-check recharge suite, the 12-check email password-reset suite (enumeration-safe request, hashed single-use codes, old WhatsApp endpoints gone), and the 10-check admin-panel render test), plus a full 16-page browser sweep of the live demo. The billing and recharge suites run entirely in mock mode: the owner's live Razorpay keys are never exercised from the test rig.
 
 ---
 

@@ -20,9 +20,9 @@ This document maps the complete journey of each user type through BakeFlow ERP �
 ```
 STEP 1          STEP 2           STEP 3            STEP 4
 ─────────       ────────         ─────────         ─────────
-Discovers       Opens            Fills signup      Waits for
-BakeFlow        /signup          form              Admin approval
-via referral    page             (name, email,     (status: pending)
+Discovers       Opens            Fills signup      Bakery activates
+BakeFlow        /signup          form              instantly at
+via referral    page             (name, email,     payment — no wait
                                  Google login,
                                  password)
    😐                😮              😊                😐
@@ -35,22 +35,22 @@ Skeptical      Impressed       Optimistic        Anxious
 2. Signs in with Google account
 3. Enters bakery name, phone number, and sets a password
 4. Verifies the owner email with the 6-digit code sent to it (`POST /api/auth/request-access/otp` → `verify-otp`)
-5. Pays the ₹1 validation payment on Razorpay's hosted checkout — only a paid request can be submitted, so the approval queue holds real bakeries only
+5. Pays the ₹1 validation payment on Razorpay's hosted checkout — only a paid submission creates anything, so only real, validated bakeries ever exist
 6. Submits the onboarding form (`POST /api/auth/request-access`)
-7. Sees confirmation message: *"Your request has been submitted and is awaiting review"*
+7. Sees the welcome screen: *"Welcome aboard! Your Free Trial runs until <date>"* — and an activation email with the same dates
 
-**Pain Points:** Uncertainty about how long approval takes.
+**Pain Points:** None structural — activation is instant at payment (Build 6 removed the approval wait entirely).
 
 ---
 
-### Phase 2: First Login (After Admin Approval)
+### Phase 2: First Login (immediately after activation)
 
 ```
 STEP 5          STEP 6           STEP 7            STEP 8
 ─────────       ────────         ─────────         ─────────
-Receives        Opens            Google Sign-In    Sees ERP
-approval        /               + Password         Dashboard
-notification    (main ERP)       entry              for first time
+Opens the       Opens            Google Sign-In    Sees ERP
+activation      /index.html     + Password         Dashboard
+email           (main ERP)       entry              for first time
    😊               😊               ✅                🤩
 Excited        Eager           Smooth            Amazed at
                                login             features

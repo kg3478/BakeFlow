@@ -6,7 +6,7 @@
 
 ## The Three Tiers (pricing)
 
-| | **Tier 1 — Free Pilot** | **Tier 2 — Core** (paid) | **Tier 3 — Live Bakery** (paid) |
+| | **Tier 1 — Free Trial** | **Tier 2 — Base** (paid) | **Tier 3 — Advanced** (paid) |
 |---|---|---|---|
 | **Price** | **₹1 validation payment** for 1 month | **₹999/month** (launch pricing, shown struck through from ₹2,999) | **₹1,999/month** (launch pricing, shown struck through from ₹4,999) |
 | **Features** | **ALL features — Tier 2 + Tier 3** | The complete current product | Tier 2 + Ready Stock and the Tier 3 rings |
@@ -18,11 +18,11 @@
 **Owner free-mode override (owner, 3 Dec 2026):** from the admin panel only, the owner can keep any chosen bakery on **free mode** indefinitely — plan set to `free`, no period end, never expiry-gated, running on the free-plan quotas (30 scans / 50 WhatsApp / 50 emails a month). It is a deliberate per-bakery decision (family, friends, strategic accounts), reversible at any time from the same panel, and never something a bakery can choose for itself.
 
 ### Pilot mechanics
-- **30 days** from approval, replacing the earlier 60-day free-beta rule. No bakeries are onboarded yet, so nothing in production is disturbed by the change.
+- **30 days** from the ₹1 payment — activation is instant at payment (Build 6), replacing both the earlier 60-day free-beta rule and the approval-triggered clock.
 - Full feature access and top-level usage quotas during the pilot (AI scans at the highest plan's limits).
 - On expiry, access stops at a **plan-choice screen** (the bakery's data is retained; subscribing reactivates it instantly). No silent downgrade — the owner chooses.
 - The old platform-wide cap of 5 free bakeries was a beta safety valve; under a public pilot model it would block the 6th pilot signup. **Owner decision (3 Dec 2026): LIFTED** — it is removed in the tier-engine build.
-- The pilot clock starts at **admin approval** of the bakery (owner-confirmed trigger).
+- The pilot clock starts at the **₹1 payment** (Build 6 — auto-activation; there is no approval step).
 - Plans are billed through **Razorpay into the platform owner's account** (see below); plan state is driven by signature-verified payments and webhooks, not by hand.
 - Prices live in **one plans config** on the server (name, price, struck-through anchor price, features, quotas) that every screen reads — pricing is never hard-coded in two places.
 
@@ -30,7 +30,7 @@
 Onboarding runs three gates, in order, before a human spends a minute on a signup:
 1. **Email OTP** — the bakery's signup email is verified with a **6-digit email OTP**. OTP rules follow the platform's existing OTP precedent, done stricter: 6 digits, 10-minute expiry, **stored hashed**, attempt-capped, resend-cooled-down, covered by the auth rate limiter. The mailer is **Resend** with the `bakeflow.in` domain verified (SPF/DKIM records on GoDaddy DNS), sender `verify@bakeflow.in`, key configured by env (`RESEND_API_KEY`).
 2. **₹1 Razorpay validation payment** — a real ₹1 charge (owner's decision: "to validate everything"). It proves the bakery's payment method works and exercises the entire billing pipeline (checkout → webhook → plan state) before the pilot starts. It is disclosed to the bakery as a ₹1 validation payment. (Technical honesty: a one-off ₹1 payment validates the method and the pipeline; it does not create any auto-debit — BakeFlow plans are prepaid recharges, each period paid at its own checkout. The subscription/auto-debit model was removed entirely at the owner's direction, 3 Dec 2026.)
-3. **Admin approval** — only verified + validated requests reach the queue, and **approval starts the 30-day pilot clock**.
+3. **Instant activation** — a verified + paid submission activates the bakery on the spot and starts the 30-day Free Trial clock; the platform admin approves nothing (Build 6).
 
 **Credential handling (owner's standing rule):** no key, secret or password is ever given to the assistant — not in chat, not on a secure card. The owner enters every credential himself, directly into the target system (Render environment variables, provider dashboards), following written steps. The codebase only ever reads them from env.
 
@@ -38,12 +38,12 @@ Onboarding runs three gates, in order, before a human spends a minute on a signu
 
 ## Feature Sets
 
-### Tier 2 — Core (the complete current product, live today)
+### Tier 2 — Base (the complete current product, live today)
 Ingredient & packaging inventory with low-stock alerts · cost calculator (Simple hands-on minutes + Advanced active-time labour, overhead allocation, true margin & food-cost %) · product catalog · custom orders · GST invoices with email delivery · AI supplier-invoice scanning (pack-size aware) · CRM with self-healing stats · team accounts & sessions · audit log with named, role-stamped actors · reports · CSV exports · public API + website widget · platform admin console · one-click public demo.
 
 **Tier 1 improvement already built (3 Dec 2026):** the calculator now speaks plain words — "Batch Size" is **"How many pieces does this batch make?"** and servings moved into the cost breakdown as **"Serves how many people?"** above the per-serving cost. Labels and layout only; no formula or data changed.
 
-### Tier 3 — Live Bakery (built 3 Dec 2026)
+### Tier 3 — Advanced (built 3 Dec 2026)
 Everything in Tier 2, plus:
 
 **Ready Stock — finished-goods inventory (Phase 1, built & tested 3 Dec 2026 — 34-check stock suite green; see docs/15)**
@@ -73,7 +73,7 @@ Everything in Tier 2, plus:
 
 How bakeries pay — the ₹1 validation and Tier 2 / Tier 3 alike:
 - Checkout happens on **Razorpay's hosted checkout** (card/UPI data never touches BakeFlow); the amount lands in the **platform owner's Razorpay account**.
-- **The gate is absolute:** a self-serve request reaches the admin approval queue only with a **paid** ₹1 validation order behind it — verified email (OTP + signed token) → ₹1 payment → submission. Unpaid requests are refused with `402 PAYMENT_REQUIRED` and create nothing.
+- **The gate is absolute:** a self-serve bakery is created only with a **paid** ₹1 validation order behind it — verified email (OTP + signed token) → ₹1 payment → instant activation. Unpaid submissions are refused with `402 PAYMENT_REQUIRED` and create nothing.
 - A plan activates only on a **signature-verified** payment (checkout verify, or the HMAC-verified webhook); application is **idempotent**, and purchases **stack** — 30 days added to the current period end, pilot remainder included.
 - Billing is a **prepaid recharge** (Build 5, 3 Dec 2026): no auto-debit, no mandates — the subscription model was removed entirely at the owner's direction. From 3 days before expiry a countdown banner + popup in the app and two reminder emails (3-day, 1-day) prompt the recharge; the recharge modal offers both plans, and switching applies immediately with the 30 days stacked onto current validity. Lapse is automatic via `planExpiresAt`; data is never deleted.
 - The admin console shows each tenant's plan and period state; `GET /api/billing/status` exposes plan, days remaining and payment history to the bakery.
@@ -89,7 +89,7 @@ How bakeries pay — the ₹1 validation and Tier 2 / Tier 3 alike:
 
 ## Demo — one demo, feature views
 
-The public demo offers **both tiers on the login page** — two Try Demo buttons (Home Bakery · Tier 2 / Live Bakery · Tier 3), each opening its own seeded demo tenant (built this way rather than as an in-app view dropdown: separate tenants keep the two datasets fully independent and reset cleanly per login). The Live Bakery demo is seeded with the reference scenario — **2 pineapple cakes produced today (dated batches, shelf life set), 1 cut into 6 pastries** — so a prospect can be walked through production → cut → two invoices → expiry board in about ninety seconds, and can feel the Tier 3 difference the free pilot would give them for a month.
+The public demo offers **both tiers on the login page** — two Try Demo buttons (Home Bakery · Base / Live Bakery · Advanced), each opening its own seeded demo tenant (built this way rather than as an in-app view dropdown: separate tenants keep the two datasets fully independent and reset cleanly per login). The Live Bakery demo is seeded with the reference scenario — **2 pineapple cakes produced today (dated batches, shelf life set), 1 cut into 6 pastries** — so a prospect can be walked through production → cut → two invoices → expiry board in about ninety seconds, and can feel the Tier 3 difference the Free Trial gives them for a month.
 
 ---
 
@@ -102,6 +102,7 @@ The public demo offers **both tiers on the login page** — two Try Demo buttons
 3. ✅ Ready Stock Phase 1 (Tier 3 core) + the Live Bakery demo persona — built & tested 3 Dec 2026 (248 local checks green, incl. the new 34-check stock suite): batch stock with FEFO depletion and per-line batch trace on invoices, cut/convert, expiry states + write-off with cost, retail register, returns (retail restocks, food writes off), the Tier 3 gate for Core tenants, and the two-view demo (Home Bakery / Live Bakery) with the pineapple scenario seeded. Full detail in docs/15.
 4. ✅ Razorpay billing — built & tested 3 Dec 2026 (282 local checks green, incl. the new 25-check billing suite): the ₹1 validation gate (no paid payment, no admin-queue entry — replay-proof), plan-wall checkout for Tier 2 / Tier 3 with signature-verified activation, HMAC-verified idempotent webhooks, fair renewal stacking, mock mode that hard-refuses in production. Full detail in docs/16. Remaining owner steps: `npx prisma db push` + deploy, then webhook registration + `RAZORPAY_WEBHOOK_SECRET` (steps in docs/16), then the first real ₹1 signup test.
 5. ✅ Prepaid recharge model — built & tested 3 Dec 2026 (295 local checks green, incl. the new 13-check recharge suite): subscription framing removed end to end (orders are `recharge`, audit `PLAN_RECHARGED`), ≤3-day countdown banner + session popup, recharge modal with plan switching, 3-day/1-day reminder emails with stamp dedupe and automatic re-arming. Full detail in docs/16.
-6. Phase 2 rings, in the order real customers ask.
+6. ✅ Launch surface (Build 6) — built & tested 3 Dec 2026 (309 local checks green, incl. the new 12-check email password-reset suite): public landing page at the site root, plan display names Free Trial / Base / Advanced with prices hidden on all customer surfaces (amounts stay server-side as the billing source of truth), **instant auto-activation at the ₹1 payment** (owner account + settings seeded at activation, activation email, welcome success screen — the approval step is gone), signup collects bakery name + phone + a self-set password (Google ID captured silently), and password reset moved from WhatsApp OTP to email codes.
+7. Phase 2 rings, in the order real customers ask.
 
 **Open items owned by Kartik (all do-it-himself, steps provided):** Razorpay webhook registration + `RAZORPAY_WEBHOOK_SECRET` on Render · first real ₹1 validation signup (his own payment method) · Resend account + `bakeflow.in` DNS verification + `RESEND_API_KEY` on Render (done).

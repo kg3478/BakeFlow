@@ -143,9 +143,9 @@ Add all environment variables in the Render dashboard. See the [Deployment Guide
 
 | Plan | AI Scans / month | WhatsApp / month | Invoice Emails / month |
 |---|---|---|---|
-| Free Pilot (30 days, all features) | 1,000 | 2,000 | 2,000 |
-| Tier 2 — Core (₹999/mo) | 200 | 500 | 500 |
-| Tier 3 — Live Bakery (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
+| Free Trial (30 days, all features) | 1,000 | 2,000 | 2,000 |
+| Tier 2 — Base (₹999/mo) | 200 | 500 | 500 |
+| Tier 3 — Advanced (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
 
 Plans, prices and quotas live in one config (`backend/config/plans.js`). Quotas enforced by counting `AuditLog` entries — no separate counter table. No cap on the number of bakeries.
 
@@ -153,7 +153,7 @@ Plans, prices and quotas live in one config (`backend/config/plans.js`). Quotas 
 
 ## Demo Mode
 
-The login page offers **two demo views**, one per paid tier, each a dedicated sample tenant — no password, no sign-up. **Home Bakery (Tier 2)** is the original sample bakery; **Live Bakery (Tier 3)** is a counter bakery whose Ready Stock shelf is seeded with the pineapple scenario (2 cakes produced today, 1 cut into 6 pastries) plus a retail register. On every demo login the sample data (ingredients, packaging, products, customers, invoices, saved calculations, settings, stock batches) is wiped and reseeded, so each visitor starts from the same rich, clean bakery. Seeding is upsert-based and self-healing: a single bad row can never leave the demo empty.
+The login page offers **two demo views**, one per paid tier, each a dedicated sample tenant — no password, no sign-up. **Home Bakery (Base)** is the original sample bakery; **Live Bakery (Advanced)** is a counter bakery whose Ready Stock shelf is seeded with the pineapple scenario (2 cakes produced today, 1 cut into 6 pastries) plus a retail register. On every demo login the sample data (ingredients, packaging, products, customers, invoices, saved calculations, settings, stock batches) is wiped and reseeded, so each visitor starts from the same rich, clean bakery. Seeding is upsert-based and self-healing: a single bad row can never leave the demo empty.
 
 ---
 
@@ -168,6 +168,7 @@ BakeFlow/
 │   ├── routes/                # 15 route files covering every business module
 │   └── sheets/sheetsClient.js # Prisma ORM wrapper with tenant-scoped query extension
 ├── frontend/
+│   ├── landing.html           # Public landing page (site root)
 │   ├── index.html             # Main ERP SPA
 │   ├── admin/index.html       # Platform admin console
 │   ├── team.html              # Employee management

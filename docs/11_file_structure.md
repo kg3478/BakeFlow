@@ -78,6 +78,7 @@ BakeFlow/
 │
 └── frontend/                          # 📁 Vanilla JS + HTML Frontend
     │
+    ├── landing.html                   # 🌐 Public landing page — served at the site root (Build 6)
     ├── index.html                     # 🏠 Main ERP SPA (~105KB, all modules in one file)
     ├── assets/logo.png                # 🎂 BakeFlow logo (gold cupcake on chocolate)
     ├── favicon.ico                    # Browser tab icon (16/32/48 px)

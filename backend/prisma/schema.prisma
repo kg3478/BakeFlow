@@ -296,6 +296,7 @@ model UserSession {
 model EmailOtp {
   id         String    @id @default(uuid())
   email      String
+  purpose    String    @default("access") // access (signup verification) | password_reset
   codeHash   String
   expiresAt  DateTime
   attempts   Int       @default(0)

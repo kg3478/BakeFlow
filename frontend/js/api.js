@@ -253,18 +253,18 @@ const API = {
     });
   },
 
-  // ── OTP Reset Password ─────────────────────────────────────────
-  requestOTP(email) {
-    return this._req('/auth/otp-request', {
+  // ── Password reset by email code ───────────────────────────────
+  requestPasswordReset(email) {
+    return this._req('/auth/password-reset/request', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
   },
 
-  verifyOTP(email, otp, password) {
-    return this._req('/auth/otp-verify', {
+  confirmPasswordReset(email, code, newPassword) {
+    return this._req('/auth/password-reset/confirm', {
       method: 'POST',
-      body: JSON.stringify({ email, otp, password }),
+      body: JSON.stringify({ email, code, newPassword }),
     });
   },
 };

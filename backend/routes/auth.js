@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const db = require('../sheets/sheetsClient');
 const mailer = require('../services/mailer');
 const billing = require('../services/billing');
-const { PLANS } = require('../config/plans');
+const { PLANS, PILOT_DAYS } = require('../config/plans');
 
 // ── Onboarding email OTP helpers ─────────────────────────────────────
 // Codes are 6 digits, valid 10 minutes, single-use, attempt-capped at 5,
@@ -496,7 +496,7 @@ router.post('/request-access/otp', async (req, res) => {
 
     // Resend cooldown: at most one live code per minute per email.
     const latest = await db.prisma.emailOtp.findFirst({
-      where: { email: normalizedEmail },
+      where: { email: normalizedEmail, purpose: 'access' },
       orderBy: { createdAt: 'desc' }
     });
     if (latest && Date.now() - new Date(latest.createdAt).getTime() < EMAIL_OTP_RESEND_COOLDOWN_MS) {
@@ -507,7 +507,7 @@ router.post('/request-access/otp', async (req, res) => {
 
     // A fresh code supersedes every earlier unconsumed code for this email.
     await db.prisma.emailOtp.updateMany({
-      where: { email: normalizedEmail, consumed: false },
+      where: { email: normalizedEmail, purpose: 'access', consumed: false },
       data: { consumed: true }
     });
     await db.prisma.emailOtp.create({
@@ -547,7 +547,7 @@ router.post('/request-access/verify-otp', async (req, res) => {
   try {
     const normalizedEmail = String(email).toLowerCase();
     const otpRow = await db.prisma.emailOtp.findFirst({
-      where: { email: normalizedEmail, consumed: false },
+      where: { email: normalizedEmail, purpose: 'access', consumed: false },
       orderBy: { createdAt: 'desc' }
     });
     if (!otpRow || new Date(otpRow.expiresAt).getTime() < Date.now()) {
@@ -701,8 +701,11 @@ router.post('/request-access', async (req, res) => {
       hashedPassword = await bcrypt.hash(password, 12);
     }
 
-    // Create a pending tenant record (the plan becomes the 30-day
-    // all-features pilot when the platform admin approves the request)
+    // Auto-activation (owner decision, 3 Dec 2026): the ₹1 payment IS
+    // the gate — the bakery starts its 30-day all-features Free Trial
+    // the moment it pays. No admin approval step; the trial clock
+    // starts at payment.
+    const planExpiresAt = new Date(Date.now() + PILOT_DAYS * 24 * 60 * 60 * 1000);
     const request = await db.prisma.tenant.create({
       data: {
         name,
@@ -710,10 +713,37 @@ router.post('/request-access', async (req, res) => {
         googleId,
         phone: phone || null,
         password: hashedPassword,
-        status: 'pending',
-        plan: 'pilot'
+        status: 'active',
+        plan: 'pilot',
+        planExpiresAt
       }
     });
+
+    // Create the owner account NOW (approval used to do this; with
+    // auto-activation the bakery must be able to sign in the moment it
+    // pays). The password is the one the owner set on the signup form,
+    // already bcrypt-hashed above; the tenant record's temporary copy is
+    // cleared below, exactly as the approve path did.
+    await db.prisma.user.create({
+      data: {
+        tenantId: request.id,
+        name: (req.body.ownerName || '').trim() || (name + ' Owner'),
+        email,
+        phone: phone || null,
+        googleId,
+        role: 'owner',
+        authMethod: 'google',
+        password: hashedPassword,
+        active: true
+      }
+    });
+    await db.prisma.tenant.update({
+      where: { id: request.id },
+      data: { password: null }
+    });
+
+    // Seed the default settings every new bakery starts with.
+    await db.seedTenantDefaults(request.id);
 
     // The verification code has done its job — consume it.
     await db.prisma.emailOtp.update({
@@ -728,111 +758,108 @@ router.post('/request-access', async (req, res) => {
       data: { tenantId: request.id }
     });
 
-    res.json({ success: true, message: 'Your onboarding request has been submitted successfully and is awaiting review.' });
+    // Activation email — best-effort; a mail failure never undoes an
+    // activation the bakery has paid for.
+    try {
+      await mailer.sendActivationEmail(email, { bakeryName: name, expiresAt: planExpiresAt });
+    } catch (mailErr) {
+      console.error('Activation email failed:', mailErr.message);
+    }
+
+    res.json({ success: true, activated: true, planExpiresAt, message: 'Your bakery is active. Your 30-day Free Trial has started.' });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// POST /api/auth/otp-request
-// Generates a 6-digit WhatsApp OTP and sends it to the owner's phone number
-router.post('/otp-request', async (req, res) => {
-  const { email } = req.body;
-  if (!email) {
-    return res.status(400).json({ success: false, error: 'Owner email is required' });
+// POST /api/auth/password-reset/request
+// Emails a 6-digit reset code (hashed at rest, 10-minute expiry, attempt
+// capped — the same EmailOtp discipline as signup verification, scoped
+// by purpose). The response is deliberately identical whether or not the
+// email belongs to an account, so it cannot be used to enumerate users.
+// This replaces the old WhatsApp OTP reset: Twilio codes rotated too
+// often to rely on, and email is BakeFlow's primary channel.
+router.post('/password-reset/request', async (req, res) => {
+  const { email } = req.body || {};
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) {
+    return res.status(400).json({ success: false, error: 'A valid email is required.' });
   }
-
+  const normalizedEmail = String(email).toLowerCase();
   try {
-    // Find the owner user across all tenants (owners have unique emails)
     const user = await db.prisma.user.findFirst({
-      where: { email, role: 'owner', deleted: false }
+      where: { email: normalizedEmail, deleted: false, password: { not: null } }
     });
-
-    if (!user) {
-      return res.status(404).json({ success: false, error: 'No active bakery owner account found with this email.' });
-    }
-
-    if (!user.phone) {
-      return res.status(400).json({ success: false, error: 'Owner phone number is not configured in the system. Please contact the platform administrator to set your phone number.' });
-    }
-
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
-
-    // Save to database
-    await db.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        otpCode: otp,
-        otpExpires: expires
+    if (user) {
+      const latest = await db.prisma.emailOtp.findFirst({
+        where: { email: normalizedEmail, purpose: 'password_reset' },
+        orderBy: { createdAt: 'desc' }
+      });
+      const coolingDown = latest && Date.now() - new Date(latest.createdAt).getTime() < EMAIL_OTP_RESEND_COOLDOWN_MS;
+      if (!coolingDown) {
+        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        await db.prisma.emailOtp.updateMany({
+          where: { email: normalizedEmail, purpose: 'password_reset', consumed: false },
+          data: { consumed: true }
+        });
+        await db.prisma.emailOtp.create({
+          data: {
+            email: normalizedEmail,
+            purpose: 'password_reset',
+            codeHash: hashOtp(normalizedEmail, code),
+            expiresAt: new Date(Date.now() + EMAIL_OTP_TTL_MS)
+          }
+        });
+        const sent = await mailer.sendPasswordResetEmail(normalizedEmail, { code, name: user.name });
+        if (!sent.ok) console.error('Password reset email failed:', sent.error);
       }
-    });
-
-    // Format phone number for Twilio Routing
-    let targetPhone = user.phone.trim().replace(/[^0-9+]/g, '');
-    if (!targetPhone.startsWith('+')) {
-      if (targetPhone.length === 10) targetPhone = '+91' + targetPhone;
-      else targetPhone = '+' + targetPhone;
     }
-
-    // Send via Twilio WhatsApp
-    const twilio = require('twilio');
-    const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
-    await client.messages.create({
-      from: process.env.TWILIO_WHATSAPP_FROM,
-      to: `whatsapp:${targetPhone}`,
-      body: `🎂 *BakeFlow Verification Code*\n\nYour 6-digit verification code is: *${otp}*\n\nThis code expires in 10 minutes. Use this code to authorize your password update.`,
-    });
-
-    res.json({ success: true, message: `OTP sent successfully to WhatsApp ending in ...${user.phone.slice(-4)}` });
+    return res.json({ success: true, message: 'If an account exists for this email, a reset code has been sent.' });
   } catch (err) {
-    console.error('[OTP Request] Failed:', err.message);
-    res.status(500).json({ success: false, error: 'Failed to send WhatsApp verification code: ' + err.message });
+    return res.status(500).json({ success: false, error: 'Could not process the request. Please try again.' });
   }
 });
 
-// POST /api/auth/otp-verify
-// Verifies WhatsApp OTP and sets new owner password
-router.post('/otp-verify', async (req, res) => {
-  const { email, otp, password } = req.body;
-  if (!email || !otp || !password) {
-    return res.status(400).json({ success: false, error: 'Email, OTP code, and new password are required' });
+// POST /api/auth/password-reset/confirm
+// Verifies the emailed code and sets the new password (bcrypt cost 12).
+router.post('/password-reset/confirm', async (req, res) => {
+  const { email, code, newPassword } = req.body || {};
+  if (!email || !code || !newPassword) {
+    return res.status(400).json({ success: false, error: 'Email, code and a new password are required.' });
   }
-
+  if (String(newPassword).length < 8) {
+    return res.status(400).json({ success: false, error: 'Your new password must be at least 8 characters.' });
+  }
+  const normalizedEmail = String(email).toLowerCase();
   try {
+    const row = await db.prisma.emailOtp.findFirst({
+      where: { email: normalizedEmail, purpose: 'password_reset', consumed: false },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (!row || new Date(row.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ success: false, error: 'Your reset code has expired. Please request a new one.' });
+    }
+    if (row.attempts >= EMAIL_OTP_MAX_ATTEMPTS) {
+      return res.status(400).json({ success: false, error: 'Too many incorrect attempts. Please request a new code.' });
+    }
+    if (hashOtp(normalizedEmail, String(code)) !== row.codeHash) {
+      await db.prisma.emailOtp.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+      return res.status(400).json({ success: false, error: 'That code does not match. Please check and try again.' });
+    }
     const user = await db.prisma.user.findFirst({
-      where: { email, role: 'owner', deleted: false }
+      where: { email: normalizedEmail, deleted: false, password: { not: null } }
     });
-
     if (!user) {
-      return res.status(404).json({ success: false, error: 'No active bakery owner account found.' });
+      return res.status(400).json({ success: false, error: 'No account found for this email.' });
     }
-
-    if (!user.otpCode || user.otpCode !== otp.trim()) {
-      return res.status(400).json({ success: false, error: 'Invalid verification code.' });
-    }
-
-    if (!user.otpExpires || new Date() > user.otpExpires) {
-      return res.status(400).json({ success: false, error: 'Verification code has expired. Please request a new code.' });
-    }
-
-    // Code is valid! Hash the new password and clear the OTP fields
-    const hashedPassword = await bcrypt.hash(password, 12);
-    await db.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password: hashedPassword,
-        otpCode: null,
-        otpExpires: null
-      }
-    });
-
-    await db.addLogForTenant(user.tenantId, 'PASSWORD_SET_VIA_OTP', 'Password set via WhatsApp OTP verification', `${user.name} (Owner)`, user.email, 'User', user.id);
-    res.json({ success: true, message: 'Password updated successfully! You can now log in using your new password.' });
+    const hashed = await bcrypt.hash(String(newPassword), 12);
+    await db.prisma.user.update({ where: { id: user.id }, data: { password: hashed } });
+    await db.prisma.emailOtp.update({ where: { id: row.id }, data: { consumed: true } });
+    try {
+      await db.addLogForTenant(user.tenantId, 'PASSWORD_RESET', 'Password reset via email code', user.name, user.email, 'User', user.id);
+    } catch (e) { /* audit is best-effort */ }
+    return res.json({ success: true, message: 'Your password has been reset. Please sign in with your new password.' });
   } catch (err) {
-    console.error('[OTP Verify] Failed:', err.message);
-    res.status(500).json({ success: false, error: 'Failed to verify OTP or update password: ' + err.message });
+    return res.status(500).json({ success: false, error: 'Could not reset the password. Please try again.' });
   }
 });
 

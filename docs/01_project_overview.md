@@ -78,9 +78,9 @@ Bakery businesses — especially small to medium Indian bakeries — face signif
 
 | Plan | AI Scans/month | WhatsApp/month | Invoice Emails/month |
 |------|---------------|----------------|----------------------|
-| Free Pilot (30 days, all features) | 1,000 | 2,000 | 2,000 |
-| Tier 2 — Core (₹999/mo) | 200 | 500 | 500 |
-| Tier 3 — Live Bakery (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
+| Free Trial (30 days, all features) | 1,000 | 2,000 | 2,000 |
+| Tier 2 — Base (₹999/mo) | 200 | 500 | 500 |
+| Tier 3 — Advanced (₹1,999/mo) | 1,000 | 2,000 | 2,000 |
 
 > Plans, prices and quotas live in ONE config — `backend/config/plans.js` — which every
 > screen, gate and quota check reads. Quotas are enforced by counting AuditLog entries —

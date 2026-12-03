@@ -107,4 +107,35 @@ function sendPlanReminderEmail(to, { bakeryName, planName, isPilot, stage }) {
   return sendEmail({ to, subject, html, text });
 }
 
-module.exports = { sendEmail, sendOtpEmail, sendPlanReminderEmail, isConfigured, isDryRun };
+
+// Activation email — sent the moment a self-serve bakery's ₹1 payment
+// lands and its Free Trial starts (auto-activation, no approval wait).
+function sendActivationEmail(to, { bakeryName, expiresAt }) {
+  const until = new Date(expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const subject = 'Welcome aboard — your BakeFlow Free Trial is active';
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#2b1a10">
+    <h2 style="color:#3a2317">Welcome aboard, ${bakeryName}! 🎉</h2>
+    <p>Your BakeFlow account is <strong>active right now</strong> — no waiting. Your <strong>Free Trial</strong> unlocks <strong>every feature</strong> (Base + Advanced) until <strong>${until}</strong>.</p>
+    <p style="text-align:center;margin:24px 0"><a href="https://bakeflow.in" style="background:#3a2317;color:#f5c86b;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold">Open BakeFlow →</a></p>
+    <p>Sign in with the same Google account you used to register. A good first run: add your ingredients, create a product to see its true cost and margin, and send your first invoice by email.</p>
+    <p style="color:#8a7364;font-size:13px">When your trial nears its end we'll remind you — recharging takes a minute, and your data is always kept safe, never deleted.</p>
+    <p style="color:#8a7364;font-size:13px">— Team BakeFlow</p></div>`;
+  const text = `Welcome aboard, ${bakeryName}! Your BakeFlow Free Trial is active now — every feature (Base + Advanced) unlocked until ${until}. Sign in with this Google account at https://bakeflow.in to open your bakery. — Team BakeFlow`;
+  return sendEmail({ to, subject, html, text });
+}
+
+// Password-reset code — the email replacement for the old WhatsApp OTP
+// reset (Twilio codes rotated too often to rely on; email is primary).
+function sendPasswordResetEmail(to, { code, name }) {
+  const subject = 'Reset your BakeFlow password';
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#2b1a10">
+    <h2 style="color:#3a2317">Password reset</h2>
+    <p>${name ? `Hi ${name}, w` : 'W'}e received a request to reset your BakeFlow password. Your reset code is:</p>
+    <p style="font-size:30px;font-weight:bold;letter-spacing:6px;text-align:center;color:#3a2317">${code}</p>
+    <p>The code expires in 10 minutes. If you did not request this, you can ignore this email — your password stays unchanged.</p>
+    <p style="color:#8a7364;font-size:13px">— Team BakeFlow</p></div>`;
+  const text = `Your BakeFlow password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`;
+  return sendEmail({ to, subject, html, text });
+}
+
+module.exports = { sendEmail, sendOtpEmail, sendPlanReminderEmail, sendActivationEmail, sendPasswordResetEmail, isConfigured, isDryRun };

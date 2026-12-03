@@ -34,7 +34,8 @@ BakeFlow implements a defense-in-depth approach with multiple independent securi
 - bcrypt with cost factor 12 (industry standard)
 - Production environment validates JWT_SECRET is 32+ characters
 - Production environment blocks default/insecure ADMIN_PASSWORD values
-- OTP for password reset: 6-digit numeric, 10-minute expiry, stored hashed? (plain in DB for comparison — note: improvement opportunity)
+- Password reset is by **email code** (Build 6 — the WhatsApp OTP reset was removed end to end): 6-digit, SHA-256 hashed at rest, 10-minute expiry, 5-attempt cap, 60-second resend cooldown, purpose-scoped (`password_reset`) so signup codes and reset codes can never cross. The request endpoint answers identically for known and unknown emails (no user enumeration).
+- Self-serve activation gates (Build 6): a bakery is created only after Google identity + verified email + a paid ₹1 validation order; activation itself creates the owner account with the bcrypt-hashed password from the form and clears the tenant record's temporary copy.
 - Legacy employee login fallback (default passwords derived from an employee index) was **removed** in December 2026 — employee login now succeeds only against a real database account, and fails closed otherwise
 - `/api/gemini-status` requires a `platform_admin` token and returns no key material (previously public with a masked key fragment)
 - Stored-XSS: every user-content render in the app and the admin console passes through an `esc()` escaping helper

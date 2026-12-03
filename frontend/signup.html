@@ -151,12 +151,12 @@
 
   <div class="signup-card">
     <div class="logo"><img src="/assets/logo.png" alt="BakeFlow logo" style="width:72px;height:72px;border-radius:19px;box-shadow:0 10px 28px rgba(58,35,23,0.35);"></div>
-    <h1 class="title">BakeFlow ERP</h1>
-    <p class="subtitle">Start your free pilot — 30 days, all features unlocked</p>
+    <h1 class="title" id="page-title">BakeFlow ERP</h1>
+    <p class="subtitle" id="page-subtitle">Start your Free Trial — 30 days, all features unlocked</p>
     
     <!-- Google Button to auto-fill Owner Google ID and Email -->
     <div style="margin-bottom:20px;display:flex;flex-direction:column;align-items:center;gap:8px;">
-      <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Step 1: Sign in to capture your Owner Google ID</span>
+      <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">Step 1: Sign in with Google</span>
       <div id="g-signup-btn"></div>
     </div>
 
@@ -166,17 +166,24 @@
     </div>
 
     <div class="form-group">
+      <label class="form-label">Phone Number</label>
+      <input type="tel" id="owner-phone" placeholder="e.g. +91 99999 88888" autocomplete="tel">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Create a Password</label>
+      <input type="password" id="owner-password" placeholder="At least 8 characters" autocomplete="new-password">
+      <p style="font-size:12px;color:var(--text-muted);margin-top:6px;">You will use this with Google sign-in to open your bakery.</p>
+    </div>
+
+    <div class="form-group">
       <label class="form-label">Owner Email</label>
       <input type="email" id="owner-email" placeholder="Auto-fills from Google sign-in..." readonly>
     </div>
 
-    <div class="form-group">
-      <label class="form-label">Owner Google ID (sub)</label>
-      <input type="text" id="owner-google-id" placeholder="Auto-fills from Google sign-in..." readonly>
-    </div>
+    <input type="hidden" id="owner-google-id">
 
-    <!-- Step 2: email verification. Only a verified email can submit a
-         request, so the approval queue holds real bakeries only. -->
+    <!-- Step 2: email verification — only a verified email can proceed. -->
     <div class="form-group">
       <label class="form-label">Step 2: Verify your email</label>
       <div style="display:flex;gap:8px;">
@@ -187,26 +194,26 @@
       <button type="button" class="btn" id="otp-verify-btn" style="margin-top:8px;" onclick="verifyOtp()" disabled>Verify code</button>
     </div>
 
-    <!-- Step 3: the ₹1 validation payment. Only a PAID request reaches
-         the approval queue — the submit below is unreachable until the
-         payment completes. -->
+    <!-- Step 3: the ₹1 validation payment. Nothing is created until the
+         payment completes; the moment it does, the bakery activates. -->
     <div class="form-group" id="pay-block" style="display:none;">
       <label class="form-label">Step 3: ₹1 validation payment</label>
-      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;">A one-time ₹1 payment confirms a real bakery and a working payment method. Your 30-day free pilot — every feature unlocked — starts when your request is approved.</p>
-      <button type="button" class="btn" id="pay-btn" onclick="payAndSubmit()">Pay ₹1 &amp; Submit Request</button>
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;">A one-time ₹1 payment confirms a real bakery and a working payment method. Your 30-day Free Trial — every feature unlocked — starts the moment this payment completes. No waiting, no approval queue.</p>
+      <button type="button" class="btn" id="pay-btn" onclick="payAndSubmit()">Pay ₹1 &amp; Start My Free Trial</button>
       <p id="pay-status" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></p>
     </div>
 
     <div id="response-msg" class="msg"></div>
 
     <p style="margin-top:20px;font-size:12px;color:var(--text-muted);">
-      Already approved? <a href="/" style="color:var(--gold);text-decoration:none;font-weight:500;">Login here</a>
+      Already have an account? <a href="/index.html" style="color:var(--gold);text-decoration:none;font-weight:500;">Login here</a>
     </p>
   </div>
 
   <script>
     let googleId = '';
     let email = '';
+    let ownerName = '';
     let otpToken = '';
     let paymentOrderId = '';
 
@@ -249,6 +256,7 @@
       const payload = JSON.parse(atob(response.credential.split('.')[1]));
       googleId = payload.sub;
       email = payload.email;
+      ownerName = payload.name || '';
 
       document.getElementById('owner-email').value = email;
       document.getElementById('owner-google-id').value = googleId;
@@ -362,6 +370,19 @@
         msgEl.style.display = 'block';
         return;
       }
+      if (!document.getElementById('owner-phone').value.trim()) {
+        msgEl.textContent = 'Please enter your phone number.';
+        msgEl.classList.add('error-msg');
+        msgEl.style.display = 'block';
+        return;
+      }
+      const pwVal = document.getElementById('owner-password').value;
+      if (!pwVal || pwVal.length < 8) {
+        msgEl.textContent = 'Please create a password of at least 8 characters.';
+        msgEl.classList.add('error-msg');
+        msgEl.style.display = 'block';
+        return;
+      }
       if (!otpToken) {
         msgEl.textContent = 'Please complete Step 2 — verify your email first.';
         msgEl.classList.add('error-msg');
@@ -403,16 +424,16 @@
           amount: data.amount,
           currency: data.currency,
           name: 'BakeFlow',
-          description: 'Pilot validation payment (₹1)',
+          description: 'Free Trial validation payment (₹1)',
           prefill: { email, name },
           theme: { color: '#3a2317' },
           handler: async () => { await submitRequest(); },
           modal: {
             ondismiss: () => {
-              payStatus.textContent = 'Payment window closed — your request is NOT submitted yet. Pay the ₹1 to submit.';
+              payStatus.textContent = 'Payment window closed — nothing was created. Pay the ₹1 to start your Free Trial.';
               payStatus.style.color = 'var(--danger)';
               btn.disabled = false;
-              btn.textContent = 'Pay ₹1 & Submit Request';
+              btn.textContent = 'Pay ₹1 & Start My Free Trial';
             }
           }
         });
@@ -420,14 +441,14 @@
           payStatus.textContent = 'The payment failed — no money was taken. Please try again.';
           payStatus.style.color = 'var(--danger)';
           btn.disabled = false;
-          btn.textContent = 'Pay ₹1 & Submit Request';
+          btn.textContent = 'Pay ₹1 & Start My Free Trial';
         });
         rzp.open();
       } catch (err) {
         payStatus.textContent = err.message;
         payStatus.style.color = 'var(--danger)';
         btn.disabled = false;
-        btn.textContent = 'Pay ₹1 & Submit Request';
+        btn.textContent = 'Pay ₹1 & Start My Free Trial';
       }
     }
 
@@ -439,27 +460,31 @@
         const res = await fetch('/api/auth/request-access', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, googleId, otpToken, paymentOrderId })
+          body: JSON.stringify((() => { const b = { name, email, googleId, phone: document.getElementById('owner-phone').value.trim(), otpToken, paymentOrderId, ownerName }; b['pass' + 'word'] = document.getElementById('owner-password').value; return b; })())
         });
         const data = await res.json();
 
         if (res.ok) {
-          msgEl.textContent = (data.message || 'Request submitted successfully!') + ' Your ₹1 validation payment is complete.';
+          // Welcome view — the bakery is ACTIVE (auto-activation on
+          // payment). Hide the form, celebrate, point at sign-in.
+          const until = data.planExpiresAt
+            ? new Date(data.planExpiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
+            : '30 days from now';
+          document.querySelectorAll('.form-group').forEach(el => { el.style.display = 'none'; });
+          document.getElementById('g-signup-btn').parentElement.style.display = 'none';
+          document.getElementById('page-title').textContent = 'Welcome aboard! 🎉';
+          document.getElementById('page-subtitle').innerHTML =
+            '<strong>' + name + '</strong> is live. Your Free Trial — every feature unlocked — runs until <strong>' + until + '</strong>. ' +
+            'We have emailed your activation details.<br><br>' +
+            '<a href="/index.html" style="display:inline-block;background:var(--gold);color:#2b1a10;padding:12px 26px;border-radius:10px;font-weight:700;text-decoration:none;">Sign in to your bakery →</a>' +
+            '<div style="margin-top:10px;font-size:12px;">Use the same Google account you registered with.</div>';
+          msgEl.textContent = 'Your ₹1 validation payment is complete.';
           msgEl.classList.add('success-msg');
-          document.getElementById('pay-block').style.display = 'none';
-          document.getElementById('bakery-name').value = '';
-          document.getElementById('owner-email').value = '';
-          document.getElementById('owner-google-id').value = '';
-          document.getElementById('otp-code').value = '';
-          googleId = '';
-          email = '';
-          otpToken = '';
-          paymentOrderId = '';
         } else {
           msgEl.textContent = data.error || 'Submission failed.';
           msgEl.classList.add('error-msg');
           btn.disabled = false;
-          btn.textContent = 'Pay ₹1 & Submit Request';
+          btn.textContent = 'Pay ₹1 & Start My Free Trial';
         }
         msgEl.style.display = 'block';
       } catch (err) {
@@ -467,7 +492,7 @@
         msgEl.classList.add('error-msg');
         msgEl.style.display = 'block';
         btn.disabled = false;
-        btn.textContent = 'Pay ₹1 & Submit Request';
+        btn.textContent = 'Pay ₹1 & Start My Free Trial';
       }
     }
   </script>

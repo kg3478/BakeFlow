@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BakeFlow — The simple ERP for bakeries</title>
+<meta name="description" content="BakeFlow helps home bakers and bakeries cost recipes truly, track stock, manage orders and send invoices — without Excel chaos or a complicated ERP. Start free for 30 days, all features unlocked.">
+<meta name="theme-color" content="#3a2317">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root{ --brown:#3a2317; --brown2:#2b1a10; --gold:#d9a441; --gold2:#f5c86b; --cream:#fdf8f1; --ink:#2b1a10; --muted:#7a6552; --card:#ffffff; --line:#eee0cd; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--cream);line-height:1.6}
+  a{text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  /* nav */
+  header{position:sticky;top:0;z-index:20;background:rgba(43,26,16,.97);backdrop-filter:blur(6px)}
+  .nav{display:flex;align-items:center;gap:26px;padding:13px 0}
+  .brand{display:flex;align-items:center;gap:11px;color:#fff;font-weight:800;font-size:21px;letter-spacing:.3px}
+  .brand img{width:36px;height:36px;border-radius:9px}
+  .brand span{color:var(--gold2)}
+  .nav nav{display:flex;gap:22px;margin-left:auto}
+  .nav nav a{color:#e9dcc8;font-size:14.5px;font-weight:600}
+  .nav nav a:hover{color:var(--gold2)}
+  .btn{display:inline-block;padding:11px 22px;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer;border:0}
+  .btn-gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--brown2)}
+  .btn-gold:hover{filter:brightness(1.06)}
+  .btn-ghost{background:transparent;color:#fff;border:1.5px solid #8a6f52}
+  .btn-brown{background:var(--brown);color:var(--gold2)}
+  .nav .btn{padding:9px 18px}
+  /* hero */
+  .hero{background:linear-gradient(160deg,var(--brown) 0%,var(--brown2) 78%);color:#fdf3df;padding:74px 0 84px;text-align:center}
+  .hero h1{font-size:clamp(32px,5.2vw,54px);line-height:1.14;font-weight:800;max-width:820px;margin:0 auto 18px}
+  .hero h1 em{font-style:normal;color:var(--gold2)}
+  .hero p{font-size:clamp(16px,2vw,19.5px);color:#e6d5b8;max-width:700px;margin:0 auto 30px}
+  .hero .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .hero .fine{margin-top:18px;font-size:13.5px;color:#b39a77}
+  /* sections */
+  section{padding:66px 0}
+  .kicker{text-align:center;color:var(--gold);font-weight:800;letter-spacing:2.2px;font-size:12.5px;text-transform:uppercase;margin-bottom:10px}
+  h2{text-align:center;font-size:clamp(25px,3.4vw,36px);color:var(--brown);margin-bottom:12px}
+  .sub{text-align:center;color:var(--muted);max-width:680px;margin:0 auto 40px;font-size:16.5px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 3px 14px rgba(59,35,23,.05)}
+  .card .ic{font-size:27px;margin-bottom:10px}
+  .card h3{color:var(--brown);font-size:18.5px;margin-bottom:7px}
+  .card p{color:var(--muted);font-size:15px}
+  .card p strong{color:var(--ink)}
+  .pain{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .pain .card{background:var(--cream)}
+  .pain .num{font-size:30px;font-weight:800;color:#b3372a}
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;counter-reset:step}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
+  .step .n{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--brown);color:var(--gold2);font-weight:800;align-items:center;justify-content:center;margin-bottom:12px}
+  .step h3{color:var(--brown);margin-bottom:6px;font-size:17.5px}
+  .step p{color:var(--muted);font-size:15px}
+  /* plans */
+  .plans{background:linear-gradient(170deg,var(--brown),var(--brown2));color:#fdf3df}
+  .plans h2{color:#fff}
+  .plans .sub{color:#d8c49c}
+  .plans .grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .pcard{background:#fffdf8;color:var(--ink);border-radius:18px;padding:30px;border:3px solid transparent}
+  .pcard.hot{border-color:var(--gold)}
+  .pcard .tag{display:inline-block;background:var(--brown);color:var(--gold2);font-size:11.5px;font-weight:800;letter-spacing:1.4px;padding:4px 11px;border-radius:20px;text-transform:uppercase}
+  .pcard h3{font-size:23px;color:var(--brown);margin:13px 0 4px}
+  .pcard .who{color:var(--muted);font-size:14.5px;margin-bottom:16px}
+  .pcard ul{list-style:none;margin-bottom:22px}
+  .pcard li{padding:6px 0 6px 26px;position:relative;font-size:15px;color:#4c3826}
+  .pcard li::before{content:'✓';position:absolute;left:0;color:#2e7d32;font-weight:800}
+  .plans .fine{text-align:center;margin-top:26px;color:#b39a77;font-size:14px}
+  /* cta + footer */
+  .final{text-align:center}
+  .final h2{margin-bottom:8px}
+  footer{background:var(--brown2);color:#b39a77;padding:30px 0;font-size:14px}
+  footer .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  footer a{color:#e9dcc8;font-weight:600}
+  @media (max-width:640px){ .nav nav{display:none} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="/"><img src="/assets/logo.png" alt="BakeFlow logo">Bake<span>Flow</span></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#plans">Plans</a>
+    </nav>
+    <a class="btn btn-ghost" href="/index.html">Log in</a>
+    <a class="btn btn-gold" href="/signup">Start free</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>Run your bakery on <em>real numbers</em>, not guesswork.</h1>
+    <p>BakeFlow costs your recipes truly, tracks your stock, manages orders and sends invoices your customers actually receive — built only for bakeries, simple enough to learn in an evening.</p>
+    <div class="cta">
+      <a class="btn btn-gold" href="/signup">Start your free month →</a>
+      <a class="btn btn-ghost" href="/index.html">Try the live demo</a>
+    </div>
+    <div class="fine">30 days free · every feature unlocked · ₹1 validation to start · no card stored, ever</div>
+  </div>
+</div>
+
+<section class="pain">
+  <div class="wrap">
+    <div class="kicker">Sound familiar?</div>
+    <h2>Where a bakery's profit quietly leaks</h2>
+    <p class="sub">These are not theory. They are the everyday losses BakeFlow was built to stop.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="num">₹580 → ₹135</div>
+        <h3>The cake that ate its own profit</h3>
+        <p>A ₹1,100 cake was costed for a ₹580 profit. One ingredient bought at retail markup (₹380 extra) and a late-night delivery run (₹65) later, the baker kept <strong>₹135</strong>. The costing was done on hope, not on stock and rates.</p>
+      </div>
+      <div class="card">
+        <div class="ic">🧾</div>
+        <h3>Stock surprises at the worst hour</h3>
+        <p>Butter runs out mid-order, strawberries expire quietly in the fridge, and nobody knows what is actually on the shelf. Every surprise costs money — in rush purchases, wasted stock, or a refused order.</p>
+      </div>
+      <div class="card">
+        <div class="ic">⏰</div>
+        <h3>Evenings lost to registers &amp; Excel</h3>
+        <p>Costing in notebooks, invoices typed by hand, customer dues in your head. Hours every week go to paperwork that a system should do in minutes — hours that could go into baking and selling.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="kicker">What BakeFlow does</div>
+    <h2>Everything a bakery runs on, in one place</h2>
+    <p class="sub">No modules to buy, no training course needed. If you can use WhatsApp, you can use BakeFlow.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🧮</div><h3>True-cost recipe calculator</h3><p>Every product costed from live ingredient rates — with wastage, packaging, labour counted in <strong>minutes of hands-on time</strong>, and overheads. See the <strong>true margin and food-cost %</strong> before you quote a price, not after the money is gone.</p></div>
+      <div class="card"><div class="ic">📸</div><h3>Snap a supplier bill — stock updates</h3><p>Photograph a purchase bill and BakeFlow reads it, matches items to your stock and blends rates automatically. You just review and confirm. Restocking takes seconds, not an evening of typing.</p></div>
+      <div class="card"><div class="ic">📦</div><h3>Stock that watches itself</h3><p>Ingredients, packaging and decorations with live quantities, low-stock alerts and blended rates. On the <strong>Advanced</strong> plan, Ready Stock tracks every batch with expiry — first-expiry-first-out, write-offs costed, nothing sold past its date.</p></div>
+      <div class="card"><div class="ic">✉️</div><h3>Invoices customers actually receive</h3><p>Professional invoices sent straight to your customer's <strong>email</strong> — with payment status, dues and a full history per customer. Retail items and counter sales are covered on Advanced, returns included.</p></div>
+      <div class="card"><div class="ic">📋</div><h3>Orders, saved and costed</h3><p>Save an order once and its costing is frozen at the rates of that day — reprice, reproduce or mark it produced in a click. Your bestsellers become a catalogue, not a memory.</p></div>
+      <div class="card"><div class="ic">👥</div><h3>Your team, with a paper trail</h3><p>Add staff with roles, and every important action — a sale, a stock change, a price edit — lands in an audit log with a name on it. Trust, verified.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="padding-top:0">
+  <div class="wrap">
+    <div class="kicker">Getting started</div>
+    <h2>Live in about five minutes</h2>
+    <p class="sub">No installation, no salesperson, no waiting for approval.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><h3>Create your account</h3><p>Sign in with Google and verify your email with a one-time code. Tell us your bakery's name and phone number — that's all we ask.</p></div>
+      <div class="step"><span class="n">2</span><h3>Pay the ₹1 validation</h3><p>A single ₹1 payment confirms your payment method works and starts everything securely. It is the only payment until you choose a plan after your free month.</p></div>
+      <div class="step"><span class="n">3</span><h3>Your Free Trial starts — instantly</h3><p>Your bakery activates the moment the payment lands, with <strong>every feature unlocked for 30 days</strong>. An activation email confirms your trial dates.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="plans" id="plans">
+  <div class="wrap">
+    <div class="kicker">Plans</div>
+    <h2>Start free. Grow when you're ready.</h2>
+    <p class="sub">Every plan begins with the same free month — all features, so you can judge what your bakery actually needs.</p>
+    <div class="grid">
+      <div class="pcard hot">
+        <span class="tag">Start here</span>
+        <h3>Free Trial</h3>
+        <div class="who">30 days · every feature unlocked</div>
+        <ul>
+          <li>Base + Advanced, in full</li>
+          <li>True-cost calculator &amp; AI bill scans</li>
+          <li>Ready Stock, retail &amp; returns</li>
+          <li>Starts instantly with a ₹1 validation</li>
+        </ul>
+        <a class="btn btn-brown" href="/signup" style="width:100%;text-align:center">Start free →</a>
+      </div>
+      <div class="pcard">
+        <span class="tag">For home bakeries</span>
+        <h3>Base</h3>
+        <div class="who">The complete home-bakery toolkit</div>
+        <ul>
+          <li>Recipe costing with true margins</li>
+          <li>Stock, orders &amp; customers</li>
+          <li>Invoices by email</li>
+          <li>Team access &amp; audit trail</li>
+        </ul>
+        <a class="btn btn-brown" href="/signup" style="width:100%;text-align:center">Begin with the free month →</a>
+      </div>
+      <div class="pcard">
+        <span class="tag">For live counters</span>
+        <h3>Advanced</h3>
+        <div class="who">Base, plus the counter &amp; shelf</div>
+        <ul>
+          <li>Everything in Base</li>
+          <li>Ready Stock with batch expiry (FEFO)</li>
+          <li>Retail items — candles, toppers, party goods</li>
+          <li>Counter sales &amp; returns handling</li>
+        </ul>
+        <a class="btn btn-brown" href="/signup" style="width:100%;text-align:center">Begin with the free month →</a>
+      </div>
+    </div>
+    <div class="fine">Plan pricing opens shortly. The Free Trial is live now — recharge later only if BakeFlow earns it.</div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Your next cake could keep its whole profit.</h2>
+    <p class="sub">Join the Free Trial and cost it on BakeFlow first.</p>
+    <a class="btn btn-gold" href="/signup" style="font-size:16.5px;padding:14px 30px">Start your free month →</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/" style="font-size:17px"><img src="/assets/logo.png" alt="" style="width:26px;height:26px;border-radius:7px">Bake<span>Flow</span></a>
+    <span style="margin-left:auto">Made for India's bakers · © 2026 BakeFlow</span>
+    <a href="/index.html">Log in</a>
+    <a href="/signup">Start free</a>
+  </div>
+</footer>
+
+</body>
+</html>

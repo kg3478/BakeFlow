@@ -42,9 +42,11 @@ router.get('/tenants', async (req, res) => {
       id: t.id,
       name: t.name,
       email: t.email,
+      phone: t.phone,
       googleId: t.googleId,
       status: t.status,
       plan: t.plan,
+      planExpiresAt: t.planExpiresAt,
       createdAt: t.createdAt,
       userCount: t._count.users,
       productCount: t._count.products,
@@ -378,10 +380,10 @@ router.put('/tenants/:id/approve', async (req, res) => {
       }
     }
 
-    // Activate the tenant and start its plan period. Approval is the
-    // pilot trigger (owner decision, 3 Dec 2026): a request approved
-    // without an explicit paid plan starts the 30-day all-features pilot
-    // today. (The old 5-free-bakery cap was removed — see POST /tenants.)
+    // Legacy path: self-serve bakeries have auto-activated at payment
+    // since Build 6 (the pilot trigger is the ₹1 payment, not approval),
+    // so this endpoint now serves only tenants created pending by older
+    // flows. Approving one starts its 30-day all-features pilot today.
     const approvedPlan = ['tier2', 'tier3'].includes(req.body?.plan) ? req.body.plan : 'pilot';
     await db.prisma.tenant.update({
       where: { id: req.params.id },
@@ -413,45 +415,9 @@ router.put('/tenants/:id/approve', async (req, res) => {
       data: { password: null }
     });
 
-    // Seed defaults — must match the current frontend settings shape
-    // (DEFAULT_LABOUR / DEFAULT_OVERHEAD in frontend/js/app.js and
-    // backend/sheets/sheetsClient.js). The old legacy shapes made new
-    // bakeries open their settings to phantom defaults.
-    await db.prisma.setting.create({
-      data: {
-        key: 'labour',
-        tenantId: tenant.id,
-        value: {
-          roles: [
-            { role: 'Baker', staffCount: 2, monthlySalary: 30000 },
-            { role: 'Cake Decorator', staffCount: 1, monthlySalary: 35000 },
-            { role: 'Production Helper', staffCount: 2, monthlySalary: 18000 }
-          ],
-          workingDays: 26,
-          workingHours: 8,
-          productiveTimePct: 75
-        }
-      }
-    });
-
-    await db.prisma.setting.create({
-      data: {
-        key: 'overhead',
-        tenantId: tenant.id,
-        value: {
-          roles: [
-            { role: 'Cashier & Sales', staffCount: 1, monthlySalary: 18000 },
-            { role: 'Delivery Partner', staffCount: 1, monthlySalary: 15000 }
-          ],
-          occupancy: { rent: 15000, society: 1000, other: 0 },
-          utilities: { electricity: 3000, gas: 1500, water: 500, fuel: 500, other: 0 },
-          admin: { internetPhone: 800, software: 1200, professional: 1000, insurance: 500, other: 0 },
-          marketing: { promo: 1500, commission: 2000, other: 0 },
-          delivery: { fuel: 1000, thirdParty: 1500, other: 0 },
-          maintenance: { repairs: 1000, cleaning: 1000, misc: 500 }
-        }
-      }
-    });
+    // Seed defaults via the single shared helper (also used by
+    // self-serve activation in routes/auth.js).
+    await db.seedTenantDefaults(tenant.id);
 
     await db.addLogForTenant(tenant.id, 'ADMIN_APPROVE', 'Onboarding request approved by platform admin', 'Platform Admin', '', 'Tenant', tenant.id);
     res.json({ success: true, message: 'Onboarding request approved!' });

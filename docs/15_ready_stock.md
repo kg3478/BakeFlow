@@ -1,6 +1,6 @@
 # 15 — Ready Stock (Tier 3): Finished-Goods Batches, Retail Register & Returns
 
-**Status: built & tested 3 Dec 2026** (34-check suite `stock_test.mjs`, full local battery 248/248). This is the Tier 3 (Live Bakery) core from docs/14. Ready Stock gives a bakery a live shelf: what was produced, when it expires, what sold from which batch, and what came back.
+**Status: built & tested 3 Dec 2026** (34-check suite `stock_test.mjs`, full local battery 248/248). This is the Tier 3 (Advanced) core from docs/14. Ready Stock gives a bakery a live shelf: what was produced, when it expires, what sold from which batch, and what came back.
 
 ## The model
 

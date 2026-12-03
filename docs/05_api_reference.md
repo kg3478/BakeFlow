@@ -86,13 +86,13 @@ Onboarding step 3: create the ₹1 validation payment (amount from the plans con
 ---
 
 ### POST /api/auth/request-access
-Onboarding step 4 — the only step that creates a request in the admin approval queue, gated on BOTH the verified-email token AND a completed ₹1 validation payment. An unpaid or replayed payment never reaches the queue. New requests are created on the `pilot` plan; approval starts the 30-day pilot (see Platform Admin).
+Onboarding step 4 — the only step that creates anything, gated on BOTH the verified-email token AND a completed ₹1 validation payment. An unpaid or replayed payment creates nothing. On success the bakery is created **active** on the `pilot` (Free Trial) plan with `planExpiresAt` = payment + 30 days, its owner account is created from the form password, default settings are seeded, and an activation email is sent (Build 6 auto-activation — no approval step).
 
 **Request:**
 ```json
 { "name": "My Bakery", "email": "owner@gmail.com", "googleId": "...", "phone": "9876543210", "password": "secure123", "otpToken": "...", "paymentOrderId": "..." }
 ```
-**Response:** `{ "success": true, "message": "..." }` · `402 { code: "PAYMENT_REQUIRED" }` when the payment is missing or incomplete · `400` for an invalid verification · `409` when the bakery or the payment was already used.
+**Response:** `{ "success": true, "activated": true, "planExpiresAt": "...", "message": "..." }` · `402 { code: "PAYMENT_REQUIRED" }` when the payment is missing or incomplete · `400` for an invalid verification · `409` when the bakery or the payment was already used.
 
 ---
 
@@ -101,10 +101,17 @@ One-click public demo login. No password, no sign-up. Issues a JWT for the dedic
 
 ---
 
-### POST /api/auth/otp-request
-Send 6-digit OTP to owner's WhatsApp for password reset.
+### POST /api/auth/password-reset/request
+Password reset by email (Build 6 — replaces the removed WhatsApp OTP endpoints `/otp-request` and `/otp-verify`). Creates a purpose-scoped (`password_reset`) EmailOtp row — 6-digit code, SHA-256 hashed, 10-minute expiry, 60-second resend cooldown — and emails it via the single mailer. The response is deliberately identical whether or not the email belongs to an account, so the endpoint cannot enumerate users.
 
 **Request:** `{ "email": "owner@gmail.com" }`
+**Response:** always `{ "success": true, "message": "If an account exists for this email, a reset code has been sent." }` for a well-formed email.
+
+### POST /api/auth/password-reset/confirm
+Verifies the emailed code (attempt-capped at 5) and sets the new password (minimum 8 characters, bcrypt cost 12) on the account holding that email. The code is consumed on success and cannot be reused.
+
+**Request:** `{ "email": "owner@gmail.com", "code": "123456", "newPassword": "..." }`
+**Response:** `{ "success": true }` · `400` for an expired, incorrect or reused code, or a short password.
 
 ---
 

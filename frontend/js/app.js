@@ -2907,17 +2907,18 @@ async function initAuth() {
   // Load config
   try { businessConfig = await API.getConfig(); } catch(e) {}
   initGoogleSignIn();
-  fillDemoPrices();
+  fillDemoPlanNames();
 }
 
-// Demo-button prices come from the plans config (via /api/plans) — the one
-// source of truth. The static labels are only a first-paint fallback.
-async function fillDemoPrices() {
+// Demo-button plan names come from the plans config (via /api/plans) —
+// the one source of truth. Prices are not quoted on customer surfaces
+// right now (owner decision, 3 Dec 2026). Static labels are a fallback.
+async function fillDemoPlanNames() {
   try {
     const data = await API.getPlans();
     for (const p of (data.plans || [])) {
       const el = document.getElementById('demo-price-' + p.id);
-      if (el && p.price) el.textContent = '₹' + Number(p.price).toLocaleString('en-IN') + '/mo';
+      if (el) el.textContent = p.name;
     }
   } catch (e) { /* fallback labels stay */ }
 }
@@ -2986,7 +2987,7 @@ function onRoleChange(role) {
   if (wrap) wrap.classList.toggle('hidden', role !== 'employee');
 }
 
-function openOTPModal() {
+function openResetModal() {
   document.getElementById('role-modal').style.display = 'none';
   document.getElementById('role-modal').classList.add('hidden');
   
@@ -3007,7 +3008,7 @@ function openOTPModal() {
   document.getElementById('otp-success').style.display = 'none';
 }
 
-function closeOTPModal() {
+function closeResetModal() {
   document.getElementById('otp-modal').style.display = 'none';
   document.getElementById('otp-modal').classList.add('hidden');
   
@@ -3015,7 +3016,7 @@ function closeOTPModal() {
   document.getElementById('role-modal').style.display = 'flex';
 }
 
-async function requestOTP() {
+async function requestPasswordReset() {
   const email = (document.getElementById('otp-email').value || '').trim();
   const errEl = document.getElementById('otp-error');
   const succEl = document.getElementById('otp-success');
@@ -3028,12 +3029,12 @@ async function requestOTP() {
     return;
   }
 
-  showLoading('Generating WhatsApp verification code…');
+  showLoading('Emailing your reset code…');
   try {
-    const res = await API.requestOTP(email);
+    const res = await API.requestPasswordReset(email);
     hideLoading();
     
-    succEl.textContent = res.message || 'Verification code sent successfully!';
+    succEl.textContent = res.message || 'If an account exists for this email, a reset code is on its way.';
     succEl.style.display = 'block';
     
     document.getElementById('otp-step-request').classList.add('hidden');
@@ -3042,12 +3043,12 @@ async function requestOTP() {
     document.getElementById('otp-step-verify').style.display = 'block';
   } catch (err) {
     hideLoading();
-    errEl.textContent = err.message || 'Failed to request OTP code.';
+    errEl.textContent = err.message || 'Failed to send the reset code.';
     errEl.style.display = 'block';
   }
 }
 
-async function verifyOTP() {
+async function confirmPasswordReset() {
   const email = (document.getElementById('otp-email').value || '').trim();
   const otp = (document.getElementById('otp-code').value || '').trim();
   const password = document.getElementById('otp-password').value;
@@ -3076,14 +3077,14 @@ async function verifyOTP() {
 
   showLoading('Verifying code and resetting password…');
   try {
-    const res = await API.verifyOTP(email, otp, password);
+    const res = await API.confirmPasswordReset(email, otp, password);
     hideLoading();
     
     succEl.textContent = '✓ Password reset successfully! Redirecting you to login…';
     succEl.style.display = 'block';
     
     setTimeout(() => {
-      closeOTPModal();
+      closeResetModal();
       document.getElementById('role-password').value = password;
     }, 2000);
   } catch (err) {
@@ -4278,11 +4279,9 @@ async function showPlanWall(info) {
       <div style="flex:1;min-width:240px;background:var(--bo-card,#fff);border:1px solid var(--bo-border,#e5d5bd);border-radius:12px;padding:20px;">
         <h3 style="margin:0 0 6px;">${esc(p.name)}</h3>
         <p style="margin:0 0 4px;">
-          ${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}
-          <span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span>
-          <span style="color:var(--bo-muted);">/month</span>
+          ${p.price ? `${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}<span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span> <span style="color:var(--bo-muted);">/month</span>` : '<span style="font-size:16px;font-weight:600;">30 days of full access</span>'}
         </p>
-        ${p.anchorPrice ? `<p style="margin:0 0 12px;color:#2e7d32;font-weight:600;">Launch pricing — save ₹${(p.anchorPrice - p.price).toLocaleString('en-IN')}/month</p>` : ''}
+        ${p.price && p.anchorPrice ? `<p style="margin:0 0 12px;color:#2e7d32;font-weight:600;">Launch pricing — save ₹${(p.anchorPrice - p.price).toLocaleString('en-IN')}/month</p>` : ''}
         <ul style="margin:0 0 16px;padding-left:18px;">
           ${p.features.map(f => `<li style="margin:4px 0;">${esc(f)}</li>`).join('')}
         </ul>
@@ -4366,14 +4365,12 @@ async function showRechargeModal() {
       <div style="flex:1;min-width:240px;background:var(--bo-card,#fff);border:${current ? '2px solid #c9a227' : '1px solid var(--bo-border,#e5d5bd)'};border-radius:12px;padding:20px;">
         <h3 style="margin:0 0 6px;">${esc(p.name)} ${current ? '<span style="font-size:11px;color:#2e7d32;">● CURRENT PLAN</span>' : ''}</h3>
         <p style="margin:0 0 4px;">
-          ${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}
-          <span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span>
-          <span style="color:var(--bo-muted);">/30 days</span>
+          ${p.price ? `${p.anchorPrice ? `<span style="text-decoration:line-through;color:var(--bo-muted);">₹${p.anchorPrice.toLocaleString('en-IN')}</span> ` : ''}<span style="font-size:24px;font-weight:700;">₹${p.price.toLocaleString('en-IN')}</span> <span style="color:var(--bo-muted);">/30 days</span>` : '<span style="font-size:16px;font-weight:600;">30 days of full access</span>'}
         </p>
         <ul style="margin:0 0 16px;padding-left:18px;">
           ${p.features.map(f => `<li style="margin:4px 0;">${esc(f)}</li>`).join('')}
         </ul>
-        <button class="btn btn-gold" style="width:100%;" onclick="closeRechargeModal();startPlanCheckout('${p.id}')">${current ? 'Recharge' : 'Switch to'} ${esc(p.name)} — ₹${p.price.toLocaleString('en-IN')}</button>
+        <button class="btn btn-gold" style="width:100%;" onclick="closeRechargeModal();startPlanCheckout('${p.id}')">${current ? 'Recharge' : 'Switch to'} ${esc(p.name)}${p.price ? ' — ₹' + p.price.toLocaleString('en-IN') : ''}</button>
       </div>`;
       }).join('');
     }
